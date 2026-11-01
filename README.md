@@ -1,0 +1,294 @@
+# Data Analyst Portfolio — Full Stack (React + FastAPI)
+
+Starter full-stack portfolio untuk menampilkan karya **Microsoft Excel, Tableau, Power BI, dan Data Analysis**. Project ini melanjutkan desain portfolio React sebelumnya, menambahkan Admin Dashboard dan backend REST API.
+
+## 1. Fitur
+
+### Public website
+- Home: ringkasan profil, skills, dan featured projects.
+- About Me: profil, pendekatan kerja, dan tools.
+- Portfolio: galeri proyek dengan filter kategori dan halaman detail setiap karya.
+- Projects: studi kasus dengan halaman detail, rich text, dan galeri gambar.
+- Contact: formulir yang menyimpan pesan ke database.
+- Tampilan responsif untuk desktop, tablet, dan ponsel.
+
+### Admin dashboard (`/admin`)
+- Login administrator menggunakan JWT.
+- Overview: jumlah proyek, proyek terpublikasi, skills, dan pesan belum dibaca.
+- Profile: edit nama, role, lokasi, email, bio, LinkedIn, dan GitHub.
+- Page content: edit judul, subtitle, deskripsi, dan visibilitas lima halaman.
+- Portfolio & Projects: halaman admin khusus untuk tambah/edit detail, rich text, publish/draft, featured, kategori, tools, cover image, serta CRUD galeri gambar.
+- Skills & Tools: tambah, edit, hapus, urutkan, dan tampil/sembunyikan.
+- Messages: membaca, menandai telah dibaca, dan menghapus pesan masuk.
+- Settings: pengaturan key-value dan mengganti password administrator.
+- Upload gambar: JPG, PNG, WEBP, GIF; ukuran maksimal dikonfigurasi pada backend `.env`.
+
+### Backend
+- FastAPI REST API dengan dokumentasi OpenAPI otomatis.
+- SQLite database menggunakan SQLAlchemy 2.
+- Password administrator di-hash menggunakan Argon2.
+- JWT bearer token untuk endpoint admin.
+- Validasi payload dengan Pydantic.
+- Upload file dengan validasi tipe dan ukuran.
+- Seed data awal untuk profil, skills, proyek contoh, dan halaman.
+
+## 2. Teknologi dan versi
+
+| Komponen | Versi / teknologi |
+|---|---|
+| Node.js | 26.x (disarankan 26.13.0 LTS) |
+| React | 19.3.1 |
+| Vite | 8.3.5 |
+| React Router | 7.18.3 |
+| Frontend icons | Lucide React 1.66.0 |
+| Backend | Python 3.10+ dan FastAPI |
+| ORM | SQLAlchemy 2 |
+| Database development | SQLite |
+| Authentication | JWT + Argon2 |
+
+Node.js 26 adalah jalur Active LTS per akhir Oktober 2026. Vite 8 membutuhkan Node.js 20.19+ atau 22.12+, sehingga Node.js 26 memenuhi persyaratan runtime.
+
+## 3. Struktur direktori
+
+```text
+data-analytics-portfolio/
+├── backend/
+│   ├── app/
+│   │   ├── routers/
+│   │   │   ├── auth.py       # Login, identitas, ubah password
+│   │   │   ├── public.py     # API untuk website publik
+│   │   │   └── admin.py      # CRUD yang memerlukan login
+│   │   ├── config.py         # Konfigurasi environment
+│   │   ├── database.py       # SQLAlchemy engine/session
+│   │   ├── models.py         # Struktur tabel database
+│   │   ├── schemas.py        # Validasi request/response
+│   │   ├── security.py       # JWT dan password hashing
+│   │   ├── seed.py           # Data awal
+│   │   └── main.py           # Aplikasi FastAPI
+│   ├── uploads/              # File gambar yang diunggah
+│   ├── requirements.txt
+│   ├── .env.example
+│   ├── run_windows.bat
+│   └── run_linux_mac.sh
+├── src/
+│   ├── admin/                # Admin dashboard dan autentikasi
+│   ├── components/           # Komponen UI publik
+│   ├── context/              # State data website dari API
+│   ├── data/                 # Fallback/demo data
+│   ├── lib/api.js            # API client frontend
+│   ├── pages/                # Lima halaman publik
+│   ├── App.jsx
+│   ├── main.jsx
+│   ├── styles.css
+│   └── admin/admin.css
+├── .env.example
+├── .nvmrc
+├── package.json
+└── README.md
+```
+
+## 4. Persiapan perangkat
+
+Install terlebih dahulu:
+
+1. Node.js 26.x (disarankan 26.13.0 LTS) dan npm.
+2. Python 3.10 atau lebih baru.
+3. VS Code atau editor kode pilihan.
+
+Verifikasi instalasi pada PowerShell:
+
+```powershell
+node -v
+npm -v
+py --version
+```
+
+Node harus menunjukkan `v26.x.x`. Python harus menunjukkan `3.10` atau lebih baru.
+
+## 5. Konfigurasi backend FastAPI
+
+Buka PowerShell pada folder `backend`:
+
+```powershell
+cd backend
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Jika PowerShell menolak aktivasi environment, jalankan perintah ini hanya untuk sesi terminal saat ini:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+```
+
+### Edit file `backend/.env`
+
+Ganti nilai berikut sebelum menjalankan backend:
+
+```env
+SECRET_KEY=GANTI_DENGAN_RANDOM_SECRET_MINIMAL_32_KARAKTER
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=PasswordAwal-Yang-Panjang-123!
+FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+Gunakan secret acak yang panjang. Jangan membagikan file `.env` atau memasukkannya ke GitHub. `.env` sudah tercantum dalam `.gitignore`.
+
+Jalankan API:
+
+```powershell
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Alamat:
+- API health: http://127.0.0.1:8000/api/health
+- Dokumentasi Swagger: http://127.0.0.1:8000/docs
+- Dokumentasi ReDoc: http://127.0.0.1:8000/redoc
+
+Database `backend/portfolio.db` dan tabel akan dibuat otomatis saat backend pertama kali dijalankan. Seed data awal juga dibuat otomatis jika tabel masih kosong.
+
+> Catatan: nilai `ADMIN_PASSWORD` hanya digunakan saat akun admin pertama kali dibuat. Setelah itu, ganti password melalui Admin Dashboard → Settings. Mengubah `.env` saja tidak mengganti password akun yang sudah tersimpan di database.
+
+## 6. Konfigurasi dan jalankan frontend React
+
+Buka terminal PowerShell kedua dari folder utama project (folder yang berisi `package.json`):
+
+```powershell
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+File root `.env` berisi alamat API:
+
+```env
+VITE_API_URL=http://127.0.0.1:8000
+```
+
+Buka website pada URL yang ditampilkan Vite, umumnya http://127.0.0.1:5173.
+
+Kedua server harus berjalan bersamaan: satu terminal untuk FastAPI, satu terminal untuk Vite. Pada Windows, setelah setup selesai Anda juga dapat menjalankan `start_windows.bat` untuk membuka dua terminal server sekaligus. `setup_windows.bat` menyiapkan virtual environment Python, menginstal dependencies, dan menyiapkan file `.env` awal.
+
+## 7. Login dan menggunakan Admin Dashboard
+
+Buka:
+
+http://127.0.0.1:5173/admin
+
+Gunakan username dan password yang Anda atur pada `backend/.env` sebelum database pertama kali dibuat.
+
+### Alur pengelolaan konten
+
+1. **Overview** — lihat ringkasan jumlah data dan akses cepat.
+2. **Profile** — isi identitas, profesi, ringkasan, bio, email, dan social media.
+3. **Page content** — edit title, subtitle, dan deskripsi untuk Home, About Me, Portfolio, Projects, dan Contact. Nonaktifkan visibilitas jika halaman tidak ingin ditampilkan.
+4. **Portfolio** — kelola item pilihan yang ditampilkan pada halaman Portfolio. Informasi kartu, detail rich text, dan galeri disimpan terpisah dari data project.
+5. **Projects** — kelola studi kasus melalui editor tersendiri. Pada editor project, pilih item portfolio secara opsional agar project tampil sebagai bagian dari portfolio tersebut.
+6. Slug harus unik pada masing-masing bagian, huruf kecil, dan gunakan tanda hubung, misalnya `sales-dashboard-2026`. Isi detail melalui rich text editor dan atur galeri gambar menggunakan URL atau upload.
+7. Isi `Problem`, `Approach` (satu langkah per baris), `Outcome`, dan `Tools` (pisahkan dengan koma) pada project untuk ringkasan studi kasus.
+8. Aktifkan **Featured** pada item portfolio jika ingin menampilkannya di Home.
+9. Aktifkan **Publish** agar konten tampil di website publik. Draft tetap tersimpan di dashboard.
+10. **Skills & tools** — atur kemampuan, level, deskripsi, dan urutan.
+11. **Messages** — formulir Contact menyimpan pesan ke database; baca atau hapus dari menu ini.
+12. **Settings** — edit setting yang tersedia dan ganti password admin.
+
+Perubahan data disimpan ke SQLite melalui API. Frontend mengambil data `portfolios` dan `projects` secara terpisah dari `GET /api/public/site`. Saat startup, data lama yang sebelumnya memakai satu tabel konten dipindahkan otomatis; project lama juga ditautkan ke item portfolio yang bersesuaian.
+
+## 8. API endpoint utama
+
+| Method | Endpoint | Akses | Fungsi |
+|---|---|---|---|
+| GET | `/api/health` | Publik | Health check |
+| GET | `/api/public/site` | Publik | Semua data website yang dipublikasikan |
+| POST | `/api/public/contact` | Publik | Simpan pesan kontak |
+| POST | `/api/auth/login` | Publik | Login admin |
+| GET | `/api/auth/me` | Admin | Verifikasi token |
+| POST | `/api/auth/change-password` | Admin | Ubah password |
+| GET/PUT | `/api/admin/profile` | Admin | Baca/perbarui profil |
+| GET/POST/PUT/DELETE | `/api/admin/skills` | Admin | CRUD skills |
+| GET/POST/PUT/DELETE | `/api/admin/portfolio` | Admin | CRUD item portfolio |
+| GET/POST/PUT/DELETE | `/api/admin/projects` | Admin | CRUD proyek |
+| GET/PUT | `/api/admin/pages` | Admin | Baca/perbarui halaman |
+| GET/PUT | `/api/admin/settings` | Admin | Pengaturan key-value |
+| GET/PATCH/DELETE | `/api/admin/messages` | Admin | Kelola pesan masuk |
+| POST | `/api/admin/upload` | Admin | Upload gambar |
+
+Endpoint admin membutuhkan header `Authorization: Bearer <access_token>`.
+
+## 9. Mengubah desain dan kode
+
+- Warna, tipografi, spacing, layout publik: `src/styles.css`.
+- Tampilan dashboard admin: `src/admin/admin.css`.
+- Komponen publik: `src/components/`.
+- Halaman publik: `src/pages/`.
+- Layout navigasi: `src/components/SiteLayout.jsx`.
+- Navigasi dan routing: `src/App.jsx`.
+- API client: `src/lib/api.js`.
+- Model/tabel database: `backend/app/models.py`.
+- Validasi data: `backend/app/schemas.py`.
+- Endpoint API: `backend/app/routers/`.
+- Seed/demo data: `backend/app/seed.py`.
+
+Gunakan Admin Dashboard untuk mengubah konten rutin. Ubah source code jika ingin mengubah struktur visual, layout, interaksi, atau menambah fitur.
+
+## 10. Backup dan pemeliharaan
+
+Untuk backup data lokal, hentikan backend lalu salin:
+
+- `backend/portfolio.db` — profil, proyek, skills, halaman, setting, dan pesan.
+- `backend/uploads/` — file gambar yang diunggah.
+- `backend/.env` — simpan secara privat dan terenkripsi; jangan unggah ke repositori.
+
+Untuk memindahkan website ke perangkat lain, salin database dan folder uploads bersama source code. Instal dependencies kembali pada perangkat tujuan.
+
+## 11. Build frontend
+
+```powershell
+npm run build
+npm run preview
+```
+
+Output produksi berada di `dist/`. Deploy frontend ke hosting static (misalnya Vercel/Netlify/Cloudflare Pages) dan deploy backend FastAPI ke server Python. Atur `VITE_API_URL` ke URL backend production serta ubah `FRONTEND_ORIGINS` pada backend ke domain frontend yang sebenarnya.
+
+Untuk React Router, atur hosting frontend agar URL selain file statis diarahkan ke `index.html` (SPA fallback).
+
+## 12. Catatan keamanan dan batasan starter project
+
+Project ini merupakan fondasi development lokal, bukan konfigurasi production yang sudah diaudit.
+
+Sebelum dipublikasikan:
+- Ganti password admin dan `SECRET_KEY`; gunakan HTTPS.
+- Batasi CORS ke domain resmi frontend.
+- Simpan `.env`, database, dan file upload di storage privat; jangan commit database berisi pesan pengunjung.
+- Tambahkan rate limiting / CAPTCHA pada endpoint Contact dan login.
+- Pertimbangkan refresh token berbasis cookie `HttpOnly`, `Secure`, `SameSite` untuk production; implementasi starter ini menyimpan access token pada `sessionStorage`.
+- Tambahkan migration management (Alembic) sebelum mengubah skema database production. Saat ini tabel dibuat dengan `Base.metadata.create_all()` untuk kemudahan development.
+- Siapkan backup otomatis, logging, monitoring, dan kebijakan retensi pesan.
+- Pastikan screenshot/dashboard/dataset yang dipublikasikan tidak mengandung informasi rahasia klien atau instansi.
+
+## 13. Troubleshooting
+
+**Frontend tidak menampilkan data API**
+- Pastikan FastAPI berjalan pada port 8000.
+- Periksa `VITE_API_URL` di root `.env`.
+- Restart Vite setelah mengubah file `.env`.
+- Periksa CORS `FRONTEND_ORIGINS` pada `backend/.env`.
+
+**Login gagal**
+- Pastikan backend sudah berjalan dan akun admin sudah dibuat.
+- Jika database sudah pernah dibuat, password awal dari `.env.example` tidak otomatis mengganti password tersimpan. Gunakan password yang sudah diubah sebelumnya atau reset database hanya jika Anda rela menghapus seluruh data.
+
+**Halaman admin terus memeriksa sesi**
+- Pastikan API aktif dengan membuka `http://127.0.0.1:8000/api/health`.
+- Pemeriksaan sesi akan berhenti setelah 12 detik dan menampilkan opsi untuk mencoba lagi jika backend tidak merespons.
+- Gangguan jaringan sementara tidak menghapus token sesi; sesi yang ditolak oleh API akan meminta login ulang.
+
+**Port sudah digunakan**
+- Tutup proses lain pada port 5173/8000 atau ubah port saat menjalankan server.
+
+**Upload gambar gagal**
+- Gunakan JPG, PNG, WEBP, atau GIF dan ukuran di bawah batas `MAX_UPLOAD_MB`.

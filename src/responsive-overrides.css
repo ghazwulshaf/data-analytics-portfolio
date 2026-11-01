@@ -1,0 +1,169 @@
+@media (min-width: 951px) {
+  .intro-strip,
+  .featured-section {
+    margin-left: -5.2vw;
+    margin-right: -5.2vw;
+    padding-left: 5.2vw;
+    padding-right: 5.2vw;
+  }
+}
+
+.hero-footnote {
+  position: static;
+  margin-top: 30px;
+}
+
+.cta-decoration {
+  right: 32%;
+}
+
+@media (max-width: 1100px) {
+  .home-hero {
+    min-height: 0;
+  }
+
+  .visual-stamp,
+  .floating-note,
+  .hero-visual-index {
+    display: none;
+  }
+
+  .scroll-cue {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .home-hero {
+    display: flex;
+    flex-direction: column;
+    row-gap: 36px;
+    padding-block: 70px 55px;
+  }
+
+  .hero-visual {
+    min-height: 440px;
+  }
+
+  .hero-chart-card {
+    width: min(82%, 430px);
+    transform: none;
+  }
+}
+
+@media (max-width: 950px) {
+  .intro-strip,
+  .featured-section {
+    margin-left: -4vw;
+    margin-right: -4vw;
+    padding-left: 4vw;
+    padding-right: 4vw;
+  }
+
+  .about-layout {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 6%;
+  }
+
+  .about-copy {
+    min-width: 0;
+  }
+
+  .about-facts div {
+    gap: 12px;
+  }
+
+  .about-facts b {
+    max-width: 70%;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .principle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .hero-visual {
+    min-height: 390px;
+  }
+
+  .visual-stamp,
+  .floating-note,
+  .hero-visual-index {
+    display: none;
+  }
+
+  .hero-actions {
+    column-gap: 12px;
+    row-gap: 14px;
+    align-items: flex-start;
+  }
+
+  .hero-actions .button {
+    gap: 10px;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+
+  .hero-actions .underlined-link {
+    white-space: nowrap;
+  }
+
+  .hero-chart-card {
+    width: min(94%, 430px);
+    padding: 17px;
+    transform: none;
+  }
+
+  .chart-card-head {
+    gap: 8px;
+    font-size: 7px;
+    letter-spacing: 0.04em;
+  }
+
+  .chart-card-head span {
+    white-space: nowrap;
+  }
+
+  .hero-metric {
+    gap: 8px;
+  }
+
+  .hero-metric > div:first-child {
+    min-width: 0;
+  }
+
+  .hero-metric strong {
+    font-size: clamp(28px, 9vw, 36px);
+    white-space: nowrap;
+  }
+
+  .positive {
+    white-space: nowrap;
+  }
+
+  .metric-bars {
+    flex-shrink: 0;
+    gap: 3px;
+  }
+
+  .metric-bars i {
+    width: 5px;
+  }
+
+  .about-layout {
+    grid-template-columns: 1fr;
+    gap: 35px;
+    padding: 50px 0;
+  }
+
+  .intro-strip,
+  .featured-section {
+    margin-left: -5vw;
+    margin-right: -5vw;
+    padding-left: 5vw;
+    padding-right: 5vw;
+  }
+}

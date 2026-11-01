@@ -1,0 +1,30 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+
+class Settings(BaseSettings):
+    app_name: str = "Data Analyst Portfolio API"
+    environment: str = "development"
+    database_url: str = f"sqlite:///{BASE_DIR / 'portfolio.db'}"
+    secret_key: str = "development-only-change-this-secret-key"
+    access_token_expire_minutes: int = 60
+    admin_username: str = "admin"
+    admin_password: str = "ChangeMe-Now-123!"
+    frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    upload_dir: str = "uploads"
+    max_upload_mb: int = 8
+
+    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+
+    @property
+    def origins(self) -> list[str]:
+        return [origin.strip() for origin in self.frontend_origins.split(",") if origin.strip()]
+
+    @property
+    def uploads_path(self) -> Path:
+        path = BASE_DIR / self.upload_dir
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+settings = Settings()

@@ -1,0 +1,79 @@
+@media (min-width: 1101px) {
+  .admin-stat-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .admin-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .admin-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-table-wrap {
+    overflow: visible;
+  }
+
+  .admin-table,
+  .admin-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .admin-table tr {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+    padding: 12px;
+    border: 1px solid #ddded2;
+    background: #faf9f4;
+  }
+
+  .admin-table td {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 8px 0;
+    border: 0;
+  }
+
+  .admin-table td::before {
+    content: attr(data-label);
+    color: #858a7b;
+    font: 7px var(--mono);
+    letter-spacing: 0.08em;
+  }
+
+  .admin-table td[data-label='PROJECT'],
+  .admin-table td[data-label='ACTIONS'] {
+    grid-column: 1 / -1;
+  }
+
+  .admin-table td[data-label='ACTIONS'] {
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid #e5e5db;
+  }
+}

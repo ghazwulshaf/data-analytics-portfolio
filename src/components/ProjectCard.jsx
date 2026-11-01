@@ -1,0 +1,21 @@
+import { ArrowUpRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { apiUrl } from '../lib/api.js';
+
+export default function ProjectCard({ project, compact = false }) {
+  const detailPath = `/portfolio/${project.slug || project.id}`;
+  return <article className={`project-card ${compact ? 'compact' : ''}`}>
+    <Link to={detailPath} className={`project-visual visual-${project.tone}`} aria-label={`View ${project.title}`}>
+      <div className="visual-top"><span>{project.category.toUpperCase()}</span><span>{project.year}</span></div>{project.cover_image && <img className="project-cover-image" src={apiUrl(project.cover_image)} alt={project.title} />}
+      <div className="mock-dashboard">
+        <div className="mock-kpis"><i /><i /><i /></div>
+        <div className="mock-chart"><span /><span /><span /><span /><span /><span /><span /></div>
+        <div className="mock-side"><i /><i /><i /></div>
+      </div>
+      <span className="visual-open"><ArrowUpRight size={18} /></span>
+      <span className="visual-caption">DATA / STORY / IMPACT</span>
+    </Link>
+    <div className="project-card-info"><div><p className="eyebrow">{project.type}</p><h3>{project.title}</h3><p>{project.summary}</p></div><Link to={detailPath} className="round-arrow" aria-label={`Read ${project.title}`}><ArrowUpRight size={18} /></Link></div>
+    <div className="tag-row">{project.tools.map(tool => <span key={tool}>{tool}</span>)}</div>
+  </article>;
+}
