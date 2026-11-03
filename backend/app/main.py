@@ -96,7 +96,7 @@ async def lifespan(app:FastAPI):
     yield
 
 app=FastAPI(title=settings.app_name,version="1.0.0",description="REST API untuk mengelola konten website Data Analyst Portfolio.",lifespan=lifespan)
-app.add_middleware(CORSMiddleware,allow_origins=settings.origins,allow_credentials=False,allow_methods=["GET","POST","PUT","PATCH","DELETE","OPTIONS"],allow_headers=["Authorization","Content-Type"])
+app.add_middleware(CORSMiddleware,allow_origins=settings.origins,allow_credentials=False,allow_methods=["GET","POST","PUT","PATCH","DELETE","OPTIONS"],allow_headers=["Authorization","Content-Type"],expose_headers=["Content-Disposition"])
 app.include_router(auth.router)
 app.include_router(public.router)
 app.include_router(admin.router)

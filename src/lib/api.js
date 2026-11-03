@@ -18,10 +18,20 @@ export async function request(path, options = {}) {
     throw error;
   }
   if (response.status === 204) return null;
+  if (options.responseType === 'blob' && response.ok) {
+    const disposition = response.headers.get('content-disposition') || '';
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+    const plainName = disposition.match(/filename="?([^";]+)"?/i)?.[1];
+    const filename = encodedName ? decodeURIComponent(encodedName) : (plainName || 'portfolio-backup.dump');
+    return { blob: await response.blob(), filename };
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detail = data.detail ?? data.message;
-    const message = typeof detail === 'string'
+    const missingDatabaseRoute = response.status === 404 && path.startsWith('/api/admin/database/');
+    const message = missingDatabaseRoute
+      ? `Endpoint ${path} tidak ditemukan di ${API_BASE}. Backend belum memuat route terbaru atau alamat API salah. Restart/redeploy backend dan pastikan VITE_API_URL mengarah ke backend ini.`
+      : typeof detail === 'string'
       ? detail
       : Array.isArray(detail)
         ? detail.map(item => item.msg).filter(Boolean).join(', ')
@@ -37,9 +47,15 @@ export const adminApi = {
   login: (credentials) => request('/api/auth/login', { method: 'POST', body: credentials }),
   me: (token, signal) => request('/api/auth/me', { token, signal }),
   changePassword: (token, body) => request('/api/auth/change-password', { method: 'POST', token, body }),
+  backupDatabase: (token, password) => request('/api/admin/database/backup', { method: 'POST', token, body: { password }, responseType: 'blob' }),
+  clearDatabase: (token, password) => request('/api/admin/database/clear', { method: 'POST', token, body: { password } }),
+  getDatabaseBackups: (token) => request('/api/admin/database/backups', { token }),
+  restoreDatabase: (token, password, backupName) => { const body = new FormData(); body.append('password', password); body.append('backup_name', backupName); return request('/api/admin/database/restore', { method: 'POST', token, body }); },
+  changeDatabaseUserPassword: (token, body) => request('/api/admin/database/change-user-password', { method: 'POST', token, body }),
   overview: (token) => request('/api/admin/overview', { token }),
   getProfile: (token) => request('/api/admin/profile', { token }),
   saveProfile: (token, body) => request('/api/admin/profile', { method: 'PUT', token, body }),
+  deleteProfile: (token) => request('/api/admin/profile', { method: 'DELETE', token }),
   getSkills: (token) => request('/api/admin/skills', { token }),
   saveSkill: (token, body, id) => request(id ? `/api/admin/skills/${id}` : '/api/admin/skills', { method: id ? 'PUT' : 'POST', token, body }),
   deleteSkill: (token, id) => request(`/api/admin/skills/${id}`, { method: 'DELETE', token }),
@@ -85,6 +101,7 @@ export const adminApi = {
   assignProjectMethodologies: (token, projectId, methodologyIds) => request(`/api/admin/projects/${projectId}/methodologies`, { method: 'POST', token, body: { methodology_ids: methodologyIds } }),
   getPages: (token) => request('/api/admin/pages', { token }),
   savePage: (token, slug, body) => request(`/api/admin/pages/${slug}`, { method: 'PUT', token, body }),
+  deletePage: (token, slug) => request(`/api/admin/pages/${slug}`, { method: 'DELETE', token }),
   getTranslations: (token, entity, id) => request(`/api/admin/translations/${entity}/${id}`, { token }),
   saveTranslation: (token, entity, id, language, content) => request(`/api/admin/translations/${entity}/${id}/${language}`, { method: 'PUT', token, body: { content } }),
   getSettings: (token) => request('/api/admin/settings', { token }),

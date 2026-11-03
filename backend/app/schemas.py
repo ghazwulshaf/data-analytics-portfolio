@@ -5,6 +5,24 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, model_vali
 class LoginInput(BaseModel):
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=200)
+
+class DatabasePasswordInput(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+class DatabaseUserPasswordChangeInput(BaseModel):
+    admin_password: str = Field(min_length=1, max_length=200)
+    username: str = Field(min_length=1, max_length=80)
+    old_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=12, max_length=200)
+    confirm_password: str = Field(min_length=12, max_length=200)
+
+    @model_validator(mode="after")
+    def validate_confirmation(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("Konfirmasi password baru tidak sama.")
+        if self.new_password == self.old_password:
+            raise ValueError("Password baru harus berbeda dari password lama.")
+        return self
 class TokenOutput(BaseModel):
     access_token: str
     token_type: str = "bearer"

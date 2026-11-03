@@ -2,6 +2,7 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = BASE_DIR.parent.resolve()
 
 class Settings(BaseSettings):
     app_name: str = "Data Analyst Portfolio API"
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5187,http://127.0.0.1:5187"
     upload_dir: str = "uploads"
     max_upload_mb: int = 8
+    postgresql_bin_dir: str = ""
+    database_storage_dir: str = "database"
 
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -26,5 +29,16 @@ class Settings(BaseSettings):
         path = BASE_DIR / self.upload_dir
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    @property
+    def database_path(self) -> Path:
+        path = (PROJECT_ROOT / self.database_storage_dir).resolve()
+        if path == PROJECT_ROOT or PROJECT_ROOT not in path.parents:
+            raise ValueError("DATABASE_STORAGE_DIR harus berada di dalam root project.")
+        return path
+
+    @property
+    def database_backups_path(self) -> Path:
+        return self.database_path / "backups"
 
 settings = Settings()

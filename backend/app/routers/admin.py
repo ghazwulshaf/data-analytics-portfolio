@@ -1,12 +1,18 @@
 import json
 import re
+import os
+import shutil
+import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 import bleach
 from pydantic import ValidationError
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi.responses import FileResponse
+from sqlalchemy import inspect
 from sqlalchemy.orm import Session
-from ..database import get_db
+from ..database import get_db, engine
 from ..models import (
     PageTranslation, ProfileTranslation, ProjectTranslation, PortfolioTranslation,
     SiteProfile, Skill, Experience, Portfolio, PortfolioGalleryImage, PortfolioCategory,
@@ -26,13 +32,214 @@ from ..schemas import (
     ProjectContentBlockOutput, ProjectResourceInput, ProjectResourceOutput,
 )
 from ..security import get_current_admin
+from ..security import verify_password
+from ..schemas import DatabasePasswordInput, DatabaseUserPasswordChangeInput
 from ..config import settings
+from psycopg import connect, sql
+from dotenv import set_key
 
 router = APIRouter(prefix="/api/admin", tags=["Admin management"], dependencies=[Depends(get_current_admin)])
 
 @router.get("/overview")
 def overview(db: Session = Depends(get_db)):
     return {"portfolios":db.query(Portfolio).count(),"projects":db.query(Project).count(),"published_projects":db.query(Project).filter(Project.is_published.is_(True)).count(),"skills":db.query(Skill).count(),"messages":db.query(ContactMessage).count(),"unread_messages":db.query(ContactMessage).filter(ContactMessage.is_read.is_(False)).count()}
+
+
+def verify_database_password(payload: DatabasePasswordInput, user: AdminUser):
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(401, "Password administrator tidak sesuai.")
+
+
+def postgres_url(password: str | None = None):
+    if engine.dialect.name != "postgresql":
+        raise HTTPException(501, "Database aktif bukan PostgreSQL.")
+    return engine.url.set(password=password)
+
+
+def postgres_tool(name: str) -> str:
+    executable = f"{name}.exe" if os.name == "nt" else name
+    configured_dir = settings.postgresql_bin_dir.strip()
+    if configured_dir:
+        configured_tool = Path(configured_dir).expanduser() / executable
+        if configured_tool.is_file():
+            return str(configured_tool.resolve())
+        raise HTTPException(503, f"POSTGRESQL_BIN_DIR tidak berisi {executable}.")
+
+    tool = shutil.which(name)
+    if tool:
+        return tool
+
+    if os.name == "nt":
+        install_root = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "PostgreSQL"
+        if install_root.is_dir():
+            version_dirs = sorted(
+                (entry for entry in install_root.iterdir() if entry.is_dir() and re.fullmatch(r"\d+(?:\.\d+)*", entry.name)),
+                key=lambda entry: tuple(int(part) for part in entry.name.split(".")),
+                reverse=True,
+            )
+            for version_dir in version_dirs:
+                candidate = version_dir / "bin" / executable
+                if candidate.is_file():
+                    return str(candidate.resolve())
+
+    raise HTTPException(503, f"Perintah {name} tidak ditemukan. Atur POSTGRESQL_BIN_DIR atau pasang PostgreSQL client tools.")
+
+
+def libpq_url(url, password: str | None = None):
+    return url.set(drivername="postgresql", password=password).render_as_string(hide_password=False)
+
+
+def postgres_env(url) -> dict:
+    env = os.environ.copy()
+    if url.password:
+        env["PGPASSWORD"] = url.password
+    return env
+
+
+def postgres_tool_diagnostic(result: subprocess.CompletedProcess, tool_name: str) -> str:
+    raw = result.stderr.decode("utf-8", errors="replace") if isinstance(result.stderr, bytes) else (result.stderr or "")
+    detail = " ".join(line.strip() for line in raw.splitlines() if line.strip())
+    detail = re.sub(r"(?i)postgres(?:ql)?://[^\s@]+@", "postgresql://[credentials-redacted]@", detail)
+    return detail[:400] or f"{tool_name} keluar dengan kode {result.returncode} tanpa detail error."
+
+
+@router.post("/database/backup")
+def backup_database(payload: DatabasePasswordInput, user: AdminUser = Depends(get_current_admin)):
+    verify_database_password(payload, user)
+    url = postgres_url()
+    tool = postgres_tool("pg_dump")
+    try:
+        backup_dir = settings.database_backups_path
+        backup_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise HTTPException(503, "Direktori database/backups tidak dapat ditulis oleh backend.") from error
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    target = backup_dir / f"portfolio-{stamp}-{uuid4().hex[:8]}.dump"
+    try:
+        result = subprocess.run(
+            [tool, "--format=custom", "--no-owner", "--no-privileges", "--dbname", libpq_url(url), "--file", str(target)],
+            env=postgres_env(url), capture_output=True, timeout=300, check=False,
+        )
+        if result.returncode:
+            raise HTTPException(502, f"pg_dump gagal: {postgres_tool_diagnostic(result, 'pg_dump')}")
+        return FileResponse(target, media_type="application/octet-stream", filename=target.name)
+    except subprocess.TimeoutExpired as error:
+        target.unlink(missing_ok=True)
+        raise HTTPException(504, "Backup PostgreSQL melewati batas waktu.") from error
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+
+
+@router.get("/database/backups")
+def list_database_backups():
+    try:
+        backup_dir = settings.database_backups_path.resolve()
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        backups = []
+        for path in backup_dir.iterdir():
+            if not re.fullmatch(r"portfolio-\d{8}T\d{6}Z-[0-9a-f]{8}\.dump", path.name):
+                continue
+            resolved = path.resolve()
+            if resolved.parent != backup_dir or not resolved.is_file():
+                continue
+            stat = resolved.stat()
+            backups.append({
+                "name": path.name,
+                "size_bytes": stat.st_size,
+                "created_at": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+            })
+        backups.sort(key=lambda item: item["created_at"], reverse=True)
+        return {"backups": backups, "directory": "database/backups"}
+    except OSError as error:
+        raise HTTPException(503, "Daftar backup tidak dapat dibaca dari database/backups.") from error
+
+
+@router.post("/database/clear")
+def clear_database(payload: DatabasePasswordInput, db: Session = Depends(get_db), user: AdminUser = Depends(get_current_admin)):
+    verify_database_password(payload, user)
+    if engine.dialect.name != "postgresql":
+        raise HTTPException(501, "Database aktif bukan PostgreSQL.")
+    tables = [table for table in inspect(engine).get_table_names() if table != "admin_users"]
+    try:
+        with engine.begin() as connection:
+            if tables:
+                quoted = ", ".join(engine.dialect.identifier_preparer.quote(table) for table in tables)
+                connection.exec_driver_sql(f"TRUNCATE TABLE {quoted} RESTART IDENTITY CASCADE")
+    except Exception as error:
+        detail = str(getattr(error, "orig", error)).splitlines()[0][:300]
+        raise HTTPException(409, f"Hapus data gagal. PostgreSQL menolak perubahan; tidak ada data yang dihapus. Detail: {detail}") from error
+    return {"message": "Data aplikasi berhasil dihapus. Akun administrator tetap tersedia."}
+
+
+@router.post("/database/restore")
+def restore_database(password: str = Form(..., min_length=1, max_length=200), backup_name: str = Form(..., min_length=1, max_length=100), db: Session = Depends(get_db), user: AdminUser = Depends(get_current_admin)):
+    verify_database_password(DatabasePasswordInput(password=password), user)
+    url = postgres_url()
+    tool = postgres_tool("pg_restore")
+    if not re.fullmatch(r"portfolio-\d{8}T\d{6}Z-[0-9a-f]{8}\.dump", backup_name):
+        raise HTTPException(422, "Pilih nama backup dari daftar backup PostgreSQL yang tersedia.")
+    backup_dir = settings.database_backups_path.resolve()
+    target = (backup_dir / backup_name).resolve()
+    if target.parent != backup_dir or not target.is_file():
+        raise HTTPException(404, "File backup tidak ditemukan. Perbarui daftar backup lalu pilih file yang tersedia.")
+    if target.stat().st_size > 1024 * 1024 * 1024:
+        raise HTTPException(413, "Ukuran backup maksimal 1 GB.")
+    with target.open("rb") as backup_file:
+        signature = backup_file.read(5)
+    if signature != b"PGDMP":
+        raise HTTPException(415, "File yang dipilih bukan arsip backup PostgreSQL custom yang valid.")
+    try:
+        # Release the authentication query's transaction before pg_restore drops/recreates tables.
+        db.close()
+        result = subprocess.run(
+            [tool, "--clean", "--if-exists", "--no-owner", "--no-privileges", "--single-transaction", "--dbname", libpq_url(url), str(target)],
+            env=postgres_env(url), capture_output=True, timeout=600, check=False,
+        )
+        if result.returncode:
+            raise HTTPException(422, f"pg_restore gagal dan transaksi dibatalkan: {postgres_tool_diagnostic(result, 'pg_restore')}")
+    except subprocess.TimeoutExpired as error:
+        raise HTTPException(504, "Restore PostgreSQL melewati batas waktu.") from error
+    return {"message": f"Database PostgreSQL berhasil dipulihkan dari {backup_name}.", "backup_name": backup_name}
+
+
+@router.post("/database/change-user-password")
+def change_database_user_password(payload: DatabaseUserPasswordChangeInput, db: Session = Depends(get_db), user: AdminUser = Depends(get_current_admin)):
+    if not verify_password(payload.admin_password, user.password_hash):
+        raise HTTPException(401, "Password administrator tidak sesuai.")
+    url = postgres_url()
+    if payload.username != url.username:
+        raise HTTPException(422, "Username harus sama dengan role database yang digunakan aplikasi.")
+    if os.getenv("DATABASE_URL"):
+        raise HTTPException(409, "DATABASE_URL diatur melalui environment server. Ubah kredensial deployment terlebih dahulu agar koneksi tidak terputus.")
+    config_path = settings.model_config.get("env_file")
+    config_path = Path(config_path) if config_path else Path(__file__).resolve().parents[2] / ".env"
+    try:
+        old_connection_url = libpq_url(url, password=payload.old_password)
+        if "connect_timeout" not in url.query:
+            old_connection_url += "&connect_timeout=8" if "?" in old_connection_url else "?connect_timeout=8"
+        connection = connect(old_connection_url)
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(sql.SQL("ALTER ROLE {} WITH PASSWORD {}").format(sql.Identifier(payload.username), sql.Literal(payload.new_password)))
+            connection.commit()
+            try:
+                set_key(str(config_path), "DATABASE_URL", url.set(password=payload.new_password).render_as_string(hide_password=False), quote_mode="always")
+                if os.name != "nt":
+                    config_path.chmod(0o600)
+            except OSError:
+                set_key(str(config_path), "DATABASE_URL", url.render_as_string(hide_password=False), quote_mode="always")
+                with connection.cursor() as cursor:
+                    cursor.execute(sql.SQL("ALTER ROLE {} WITH PASSWORD {}").format(sql.Identifier(payload.username), sql.Literal(payload.old_password)))
+                connection.commit()
+                raise
+        finally:
+            connection.close()
+    except OSError as error:
+        raise HTTPException(500, "Kredensial DATABASE_URL tidak dapat diperbarui pada backend/.env.") from error
+    except Exception as error:
+        raise HTTPException(401, "Username atau password lama PostgreSQL tidak valid, atau role tidak dapat mengubah password.") from error
+    return {"message": "Password role PostgreSQL berhasil diubah dan disimpan ke backend/.env. Restart backend agar koneksi baru memakai password tersebut."}
 
 TRANSLATION_MODELS = {
     "profile": (ProfileTranslation, ProfileTranslationContent, "profile_id"),
@@ -123,6 +330,18 @@ def update_profile(payload: ProfileInput, db: Session = Depends(get_db)):
     for key,value in payload.model_dump().items(): setattr(p,key,str(value) if key=="email" else value)
     db.commit(); db.refresh(p)
     return {c:getattr(p,c) for c in payload.model_fields}
+
+@router.delete("/profile")
+def clear_profile_data(db: Session = Depends(get_db)):
+    """Clear profile content while preserving the singleton record required by public pages."""
+    p = db.query(SiteProfile).first()
+    if not p:
+        raise HTTPException(404, "Data profil tidak ditemukan.")
+    for field in ("name", "role", "location", "email", "intro", "about", "linkedin_url", "github_url"):
+        setattr(p, field, "")
+    db.query(ProfileTranslation).filter(ProfileTranslation.profile_id == p.id).delete(synchronize_session=False)
+    db.commit()
+    return {"message": "Data profil berhasil dihapus."}
 
 @router.get("/skills")
 def list_skills(db: Session = Depends(get_db)):
@@ -802,6 +1021,22 @@ def update_page(slug:str,payload:PageInput,db:Session=Depends(get_db)):
     if not item: item=PageContent(slug=slug); db.add(item)
     for k,v in payload.model_dump().items(): setattr(item,k,v)
     db.commit(); db.refresh(item); return item
+
+@router.delete("/pages/{slug}")
+def clear_page_data(slug: str, db: Session = Depends(get_db)):
+    allowed_slugs = {"home", "about", "portfolio", "projects", "contact"}
+    if slug not in allowed_slugs:
+        raise HTTPException(400, "Slug halaman tidak valid.")
+    item = db.query(PageContent).filter(PageContent.slug == slug).first()
+    if not item:
+        raise HTTPException(404, "Data halaman tidak ditemukan.")
+    item.title = ""
+    item.subtitle = ""
+    item.body = ""
+    item.is_visible = False
+    db.query(PageTranslation).filter(PageTranslation.page_id == item.id).delete(synchronize_session=False)
+    db.commit()
+    return {"message": "Data konten halaman berhasil dihapus."}
 
 @router.get("/settings")
 def list_settings(db:Session=Depends(get_db)):

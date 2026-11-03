@@ -110,7 +110,7 @@ Ganti contoh IP dengan IPv4 yang benar-benar terpasang pada komputer server. Var
 
 ## 8. Mengubah port
 
-Port standar adalah Vite `5173` dan FastAPI `8000`. Nilai port dipusatkan di `lan_tools.ps1`; Vite juga menetapkan port `5173` dan `strictPort` di `vite.config.js`. Jika port diubah, selaraskan semuanya: Vite, skrip startup/check, URL API, daftar CORS `FRONTEND_ORIGINS`, instruksi firewall, serta URL yang dicetak. Port yang sudah terpakai akan menghasilkan error, bukan berpindah diam-diam.
+Port pilihan awal adalah Vite `5173` dan FastAPI `8000`. Launcher memilih port kosong berikutnya bila pilihan awal sudah digunakan, lalu memberikan port itu ke Vite, URL API, dan CORS. `vite.config.js` tetap strict; launcher selalu memberikan port yang sudah diperiksa. Launcher tidak menghentikan proses lain untuk mengambil port.
 
 ## 9. Windows Defender Firewall
 
@@ -179,7 +179,7 @@ Invoke-WebRequest http://192.168.1.252:8000/api/health
 
 - Jalankan `check_lan.bat`; pastikan kedua port menunjukkan `LISTENING`.
 - Pastikan terminal server tidak menampilkan error startup.
-- Jika port sedang dipakai, identifikasi proses pemiliknya sebelum menghentikannya; skrip tidak menghentikan proses yang tidak tercatat sebagai server project.
+- Jika Anda ingin mengosongkan port pilihan awal, periksa PID pemiliknya terlebih dahulu. Launcher memakai port alternatif dan tidak menghentikan proses yang tidak tercatat sebagai server project.
 
 ### Timeout
 
@@ -190,11 +190,11 @@ Invoke-WebRequest http://192.168.1.252:8000/api/health
 
 ### Port bentrok atau server tidak siap
 
-`start_lan.bat` dan `start_localhost.bat` berhenti dengan pesan jika port telah terpakai atau pemeriksaan health gagal. Gunakan `check_lan.bat` untuk melihat listener. Jangan menghentikan semua proses Node/Python; hentikan hanya server project yang diketahui.
+Launcher mencoba port standar Vite `5173` dan FastAPI `8000`. Jika salah satu dipakai, launcher memilih port kosong berikutnya dan mencetak URL frontend/API yang harus dibuka. Port yang dipakai proses lain tidak dihentikan. Gunakan `check_lan.bat` untuk melihat port aktif dan PID pemilik bila dapat dibaca. Jika semua 100 port kandidat terpakai atau pemeriksaan health gagal, gunakan URL/error yang dicetak untuk diagnosis.
 
 ## 13. Menghentikan server
 
-Jalankan `stop_lan.bat`. Skrip hanya membaca PID yang dibuat oleh skrip startup, memeriksa executable dan command line agar cocok dengan Vite/Uvicorn project, lalu menghentikan proses tersebut beserta child process yang terkait (termasuk watcher reload localhost). Proses Node/Python lain tidak disentuh. Jika marker tertinggal setelah proses sudah berhenti, skrip hanya menghapus marker usang.
+Jalankan `stop_lan.bat`. Skrip hanya menghentikan PID yang dicatat oleh launcher project, setelah mencocokkan path executable dan waktu mulai proses. Backend berjalan tanpa watcher reload agar proses yang dihentikan sama dengan proses yang diluncurkan; mulai ulang server setelah mengubah kode backend. Proses Node/Python lain tidak disentuh. Jika marker tertinggal setelah proses sudah berhenti, skrip hanya menghapus marker usang.
 
 ## 14. Kembali ke localhost
 

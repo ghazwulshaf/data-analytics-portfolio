@@ -75,7 +75,6 @@ data-analytics-portfolio/
 │   ├── uploads/              # File gambar yang diunggah
 │   ├── requirements.txt
 │   ├── .env.example
-│   ├── run_windows.bat
 │   └── run_linux_mac.sh
 ├── src/
 │   ├── admin/                # Admin dashboard dan autentikasi
@@ -178,9 +177,9 @@ VITE_API_URL=http://127.0.0.1:8000
 
 Buka website pada URL yang ditampilkan Vite, umumnya http://127.0.0.1:5173.
 
-Kedua server harus berjalan bersamaan: satu terminal untuk FastAPI, satu terminal untuk Vite. Pada Windows, setelah setup selesai Anda juga dapat menjalankan `start_windows.bat` untuk membuka dua terminal server sekaligus. `setup_windows.bat` menyiapkan virtual environment Python, menginstal dependencies, dan menyiapkan file `.env` awal.
+Kedua server harus berjalan bersamaan. Di Windows, `setup_windows.bat` menyiapkan `backend/.venv`, memasang dependency backend dan frontend, lalu menyiapkan file `.env` jika belum ada. Jalankan `start_windows.bat` untuk memulai FastAPI menggunakan Python dari `backend/.venv` dan Vite menggunakan Node.js. `start_localhost.bat` tetap tersedia sebagai alias.
 
-Untuk akses dari perangkat lain dalam jaringan Wi-Fi/LAN yang sama, gunakan `start_lan.bat`, `check_lan.bat`, dan panduan [LAN_SETUP_GUIDE.md](./LAN_SETUP_GUIDE.md). `start_windows.bat` tetap menjalankan mode localhost.
+Untuk akses dari perangkat lain dalam jaringan Wi-Fi/LAN yang sama, gunakan `start_lan.bat`, `check_lan.bat`, dan panduan [LAN_SETUP_GUIDE.md](./LAN_SETUP_GUIDE.md). `stop_lan.bat` menghentikan kedua server yang dijalankan launcher project.
 
 ## 7. Login dan menggunakan Admin Dashboard
 

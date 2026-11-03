@@ -41,10 +41,66 @@ function Get-LanAddress {
     Get-PreferredLanAddress
 }
 
-function Get-ListeningPorts {
-    param([int[]]$Ports)
-    Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-        Where-Object { $_.LocalPort -in $Ports }
+function Test-PortAvailable {
+    param([int]$Port)
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, $Port)
+    $available = $false
+    try {
+        $listener.ExclusiveAddressUse = $true
+        $listener.Start()
+        $available = $true
+    }
+    catch {
+        $available = $false
+    }
+    finally {
+        $listener.Stop()
+    }
+    return $available
+}
+
+function Get-AvailablePort {
+    param([int]$PreferredPort, [int]$SearchLimit = 100)
+    for ($candidate = $PreferredPort; $candidate -lt ($PreferredPort + $SearchLimit); $candidate++) {
+        if (Test-PortAvailable -Port $candidate) {
+            return $candidate
+        }
+    }
+    throw "Tidak menemukan port kosong mulai dari $PreferredPort setelah memeriksa $SearchLimit port."
+}
+
+function Get-PortOwnerId {
+    param([int]$Port)
+    $matches = netstat.exe -ano -p tcp 2>$null | Select-String -Pattern "^\s*TCP\s+\S+:$Port\s+\S+\s+LISTENING\s+(\d+)\s*$"
+    foreach ($match in $matches) {
+        if ($match.Matches[0].Groups[1].Value -match '^\d+$') {
+            return [int]$match.Matches[0].Groups[1].Value
+        }
+    }
+    return $null
+}
+
+function Get-ConfiguredPort {
+    param([string]$MarkerPath, [string]$Property, [int]$DefaultPort)
+    if (Test-Path $MarkerPath) {
+        try {
+            $record = Get-Content -Raw -Path $MarkerPath | ConvertFrom-Json
+            if ($record.$Property -as [int]) { return [int]$record.$Property }
+        } catch { }
+    }
+    return $DefaultPort
+}
+
+function Get-PortStatus {
+    param([int]$Port)
+    if (Test-PortAvailable -Port $Port) {
+        return "Port $Port tersedia."
+    }
+    $owner = Get-PortOwnerId -Port $Port
+    if ($owner) {
+        return "Port $Port dipakai PID $owner."
+    }
+    return "Port $Port dipakai proses lain (PID tidak dapat dibaca)."
 }
 
 function Get-TrackedProcess {
@@ -55,17 +111,22 @@ function Get-TrackedProcess {
     }
 
     $record = Get-Content -Raw -Path $MarkerPath | ConvertFrom-Json
-    $process = Get-CimInstance Win32_Process -Filter "ProcessId = $($record.Pid)" -ErrorAction SilentlyContinue
+    if (-not $record.StartTimeUtc) {
+        throw "Marker lama tidak memiliki waktu mulai yang aman untuk memverifikasi PID. Pastikan servernya berhenti, lalu hapus $MarkerPath dan jalankan ulang launcher."
+    }
+    $process = Get-Process -Id ([int]$record.Pid) -ErrorAction SilentlyContinue
     if (-not $process) {
         return $null
     }
 
-    $actualPath = [string]$process.ExecutablePath
+    $actualPath = [string]$process.Path
     $expectedPath = [string]$record.ExecutablePath
-    $commandLine = [string]$process.CommandLine
     $isExpectedProcess = $actualPath -and
-        $actualPath.Equals($expectedPath, [StringComparison]::OrdinalIgnoreCase) -and
-        $commandLine.IndexOf([string]$record.CommandMarker, [StringComparison]::OrdinalIgnoreCase) -ge 0
+        $actualPath.Equals($expectedPath, [StringComparison]::OrdinalIgnoreCase)
+    if ($isExpectedProcess -and $record.StartTimeUtc) {
+        $actualStartTime = $process.StartTime.ToUniversalTime().ToString('o')
+        $isExpectedProcess = $actualStartTime -eq [string]$record.StartTimeUtc
+    }
 
     if (-not $isExpectedProcess) {
         throw "PID $($record.Pid) tidak cocok dengan server project yang tercatat; proses tidak dihentikan. Periksa $MarkerPath."
@@ -91,20 +152,6 @@ function Stop-TrackedProcess {
         return
     }
 
-    $allProcesses = @(Get-CimInstance Win32_Process)
-    $descendants = [System.Collections.Generic.List[int]]::new()
-    function Add-ChildProcessIds {
-        param([int]$ParentId, $ProcessList, $Result)
-        foreach ($child in $ProcessList | Where-Object { $_.ParentProcessId -eq $ParentId }) {
-            Add-ChildProcessIds -ParentId ([int]$child.ProcessId) -ProcessList $ProcessList -Result $Result
-            $Result.Add([int]$child.ProcessId)
-        }
-    }
-    Add-ChildProcessIds -ParentId ([int]$tracked.Record.Pid) -ProcessList $allProcesses -Result $descendants
-
-    foreach ($processId in $descendants) {
-        Stop-Process -Id $processId -Force -ErrorAction Stop
-    }
     Stop-Process -Id ([int]$tracked.Record.Pid) -Force -ErrorAction Stop
     Remove-Item -LiteralPath $MarkerPath
     Write-Output "Server dihentikan: $($tracked.Record.Kind), PID $($tracked.Record.Pid)"
@@ -126,6 +173,9 @@ function Test-ServerReady {
         try {
             $response = Invoke-WebRequest -UseBasicParsing -Uri $Url -TimeoutSec 2
             if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 400) {
+                if (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) {
+                    throw "Proses server (PID $ProcessId) berhenti saat pemeriksaan health."
+                }
                 return
             }
             $lastError = "HTTP $($response.StatusCode)"
@@ -162,33 +212,32 @@ function Start-ProjectServers {
         }
     }
 
-    $ip = Get-LanAddress
+    $backendPort = Get-AvailablePort -PreferredPort $BackendPort
+    $frontendPort = Get-AvailablePort -PreferredPort $FrontendPort
+    if ($backendPort -ne $BackendPort) { Write-Output "Port $BackendPort sedang dipakai; backend akan memakai $backendPort. $(Get-PortStatus -Port $BackendPort)" }
+    if ($frontendPort -ne $FrontendPort) { Write-Output "Port $FrontendPort sedang dipakai; frontend akan memakai $frontendPort. $(Get-PortStatus -Port $FrontendPort)" }
+
     if ($UseLan) {
+        $ip = Get-LanAddress
         $profile = Get-NetConnectionProfile -InterfaceIndex $ip.InterfaceIndex -ErrorAction SilentlyContinue
         if (-not $profile -or $profile.NetworkCategory -ne 'Private') {
             $category = if ($profile) { $profile.NetworkCategory } else { 'tidak diketahui' }
             throw "Profil jaringan pada interface $($ip.InterfaceAlias) adalah '$category'. start_lan.bat hanya berjalan pada profil Private; jangan ubah profil kecuali jaringan ini tepercaya."
         }
         $hostAddress = '0.0.0.0'
-        $apiUrl = "http://$($ip.IPAddress):$BackendPort"
-        $origins = "http://localhost:$FrontendPort,http://127.0.0.1:$FrontendPort,http://$($ip.IPAddress):$FrontendPort"
-        $frontendUrl = "http://$($ip.IPAddress):$FrontendPort"
-        $backendUrl = "http://$($ip.IPAddress):$BackendPort"
+        $apiUrl = "http://$($ip.IPAddress):$backendPort"
+        $origins = "http://localhost:$frontendPort,http://127.0.0.1:$frontendPort,http://$($ip.IPAddress):$frontendPort"
+        $frontendUrl = "http://$($ip.IPAddress):$frontendPort"
+        $backendUrl = "http://$($ip.IPAddress):$backendPort"
         $modeName = 'LAN'
     }
     else {
         $hostAddress = '127.0.0.1'
-        $apiUrl = "http://127.0.0.1:$BackendPort"
-        $origins = "http://localhost:$FrontendPort,http://127.0.0.1:$FrontendPort"
-        $frontendUrl = "http://127.0.0.1:$FrontendPort"
-        $backendUrl = "http://127.0.0.1:$BackendPort"
+        $apiUrl = "http://127.0.0.1:$backendPort"
+        $origins = "http://localhost:$frontendPort,http://127.0.0.1:$frontendPort"
+        $frontendUrl = "http://127.0.0.1:$frontendPort"
+        $backendUrl = "http://127.0.0.1:$backendPort"
         $modeName = 'localhost'
-    }
-
-    $occupied = Get-ListeningPorts -Ports @($FrontendPort, $BackendPort)
-    if ($occupied) {
-        $details = ($occupied | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) (PID $($_.OwningProcess))" }) -join ', '
-        throw "Port yang dibutuhkan sudah dipakai: $details. Hentikan server project yang lama atau periksa proses pemilik port."
     }
 
     New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
@@ -198,30 +247,35 @@ function Start-ProjectServers {
     $frontendProcess = $null
     try {
         $env:FRONTEND_ORIGINS = $origins
-        $backendArguments = "-m uvicorn app.main:app --host $hostAddress --port $BackendPort"
-        if (-not $UseLan) {
-            $backendArguments += ' --reload'
-        }
+        $backendArguments = "-m uvicorn app.main:app --host $hostAddress --port $backendPort"
         $backendProcess = Start-Process -FilePath $python -ArgumentList $backendArguments -WorkingDirectory (Join-Path $ProjectRoot 'backend') -PassThru -WindowStyle Normal
         @{
             Kind = 'FastAPI'
             Pid = $backendProcess.Id
+            Port = $backendPort
             ExecutablePath = $python
-            CommandMarker = "uvicorn app.main:app --host $hostAddress --port $BackendPort"
+            StartTimeUtc = $backendProcess.StartTime.ToUniversalTime().ToString('o')
         } | ConvertTo-Json | Set-Content -Path $BackendMarker -Encoding UTF8
 
         $env:VITE_API_URL = $apiUrl
-        $frontendArguments = "`"$vite`" --host $hostAddress --port $FrontendPort --strictPort"
+        $frontendArguments = "`"$vite`" --host $hostAddress --port $frontendPort --strictPort"
         $frontendProcess = Start-Process -FilePath $node -ArgumentList $frontendArguments -WorkingDirectory $ProjectRoot -PassThru -WindowStyle Normal
         @{
             Kind = 'Vite'
             Pid = $frontendProcess.Id
+            Port = $frontendPort
             ExecutablePath = $node
-            CommandMarker = Join-Path $ProjectRoot 'node_modules\vite\bin\vite.js'
+            StartTimeUtc = $frontendProcess.StartTime.ToUniversalTime().ToString('o')
         } | ConvertTo-Json | Set-Content -Path $FrontendMarker -Encoding UTF8
 
         Test-ServerReady -Url "$backendUrl/api/health" -ProcessId $backendProcess.Id -TimeoutSeconds 30
         Test-ServerReady -Url $frontendUrl -ProcessId $frontendProcess.Id -TimeoutSeconds 15
+        if (-not (Get-Process -Id $backendProcess.Id -ErrorAction SilentlyContinue)) {
+            throw 'Proses backend berhenti setelah health check.'
+        }
+        if (-not (Get-Process -Id $frontendProcess.Id -ErrorAction SilentlyContinue)) {
+            throw 'Proses frontend berhenti setelah health check.'
+        }
     }
     catch {
         $startError = $_
@@ -267,28 +321,37 @@ try {
             Write-Output 'Proses lain di luar PID server project yang tercatat tidak disentuh.'
         }
         'Check' {
-            $ip = Get-LanAddress
-            $profile = Get-NetConnectionProfile -InterfaceIndex $ip.InterfaceIndex -ErrorAction SilentlyContinue
-            Write-Output "Interface aktif: $($ip.InterfaceAlias)"
-            Write-Output "IPv4: $($ip.IPAddress)"
-            Write-Output "Network profile: $(if ($profile) { $profile.NetworkCategory } else { 'tidak diketahui' })"
-            foreach ($port in @($FrontendPort, $BackendPort)) {
-                $listeners = @(Get-ListeningPorts -Ports @($port))
-                if ($listeners.Count) {
-                    $owners = ($listeners | ForEach-Object { "$($_.LocalAddress) PID $($_.OwningProcess)" }) -join ', '
-                    Write-Output "Port $port LISTENING: $owners"
-                }
-                else {
+            try { $ip = Get-LanAddress } catch { $ip = $null }
+            $profile = if ($ip) { Get-NetConnectionProfile -InterfaceIndex $ip.InterfaceIndex -ErrorAction SilentlyContinue } else { $null }
+            $checkBackendPort = Get-ConfiguredPort -MarkerPath $BackendMarker -Property 'Port' -DefaultPort $BackendPort
+            $checkFrontendPort = Get-ConfiguredPort -MarkerPath $FrontendMarker -Property 'Port' -DefaultPort $FrontendPort
+            if ($ip) {
+                Write-Output "Interface aktif: $($ip.InterfaceAlias)"
+                Write-Output "IPv4: $($ip.IPAddress)"
+                Write-Output "Network profile: $(if ($profile) { $profile.NetworkCategory } else { 'tidak diketahui' })"
+            } else {
+                Write-Output 'Info jaringan LAN tidak dapat dibaca; status localhost tetap tersedia.'
+            }
+            foreach ($port in @($checkFrontendPort, $checkBackendPort)) {
+                if (Test-PortAvailable -Port $port) {
                     Write-Output "Port $port tidak listening."
+                } else {
+                    Write-Output (Get-PortStatus -Port $port)
                 }
             }
-            Write-Output "Frontend localhost: http://127.0.0.1:$FrontendPort"
-            Write-Output "Frontend LAN:       http://$($ip.IPAddress):$FrontendPort"
-            Write-Output "Backend LAN:        http://$($ip.IPAddress):$BackendPort"
-            Write-Output "Swagger LAN:        http://$($ip.IPAddress):$BackendPort/docs"
-            $firewall = Get-NetFirewallProfile | Select-Object Name, Enabled
-            Write-Output 'Status Windows Defender Firewall:'
-            $firewall | Format-Table -AutoSize | Out-String | Write-Output
+            Write-Output "Frontend localhost: http://127.0.0.1:$checkFrontendPort"
+            Write-Output "Backend localhost:  http://127.0.0.1:$checkBackendPort"
+            Write-Output "Swagger localhost:  http://127.0.0.1:$checkBackendPort/docs"
+            if ($ip) {
+                Write-Output "Frontend LAN:       http://$($ip.IPAddress):$checkFrontendPort"
+                Write-Output "Backend LAN:        http://$($ip.IPAddress):$checkBackendPort"
+                Write-Output "Swagger LAN:        http://$($ip.IPAddress):$checkBackendPort/docs"
+            }
+            try {
+                $firewall = Get-NetFirewallProfile | Select-Object Name, Enabled
+                Write-Output 'Status Windows Defender Firewall:'
+                $firewall | Format-Table -AutoSize | Out-String | Write-Output
+            } catch { Write-Output 'Status firewall tidak dapat dibaca tanpa izin tambahan.' }
             if ($profile -and $profile.NetworkCategory -ne 'Private') {
                 Write-Warning 'Profil aktif bukan Private; start_lan.bat tidak akan menjalankan server LAN.'
             }

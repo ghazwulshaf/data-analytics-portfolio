@@ -42,6 +42,10 @@ htmlcov/
 *.db-journal
 *.sqlite-journal
 
+# Private PostgreSQL backup archives and temporary restore uploads
+database/backups/*
+!database/backups/.gitkeep
+
 # Runtime uploads: retain only the directory placeholder
 backend/uploads/*
 !backend/uploads/.gitkeep
