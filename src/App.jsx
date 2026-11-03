@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteLayout } from './components/SiteLayout.jsx';
 import Home from './pages/Home.jsx';
 import About from './pages/About.jsx';
@@ -37,8 +37,7 @@ function ScrollToTop() {
   return null;
 }
 
-function LocalizedLayout() {
-  const { lang } = useParams();
+function LocalizedLayout({ lang }) {
   const { pathname } = useLocation();
   useEffect(() => {
     if (supportedLanguages.includes(lang)) {
@@ -58,7 +57,19 @@ export default function App() {
   return <AdminProvider><ScrollToTop/><Routes>
     <Route path="/" element={<Navigate to={`/${getLanguageFromPreferences()}/`} replace/>}/>
     <Route path="/admin/*" element={<AdminApp/>}/>
-    <Route path="/:lang" element={<LocalizedLayout/>}>
+    <Route path="/id" element={<LocalizedLayout lang="id"/>}>
+      <Route element={<SiteLayout/>}>
+        <Route index element={<PublicPage slug="home"><Home/></PublicPage>}/>
+        <Route path="about" element={<PublicPage slug="about"><About/></PublicPage>}/>
+        <Route path="portfolio" element={<PublicPage slug="portfolio"><Portfolio/></PublicPage>}/>
+        <Route path="portfolio/:slug" element={<ProjectDetail/>}/>
+        <Route path="projects" element={<PublicPage slug="projects"><Projects/></PublicPage>}/>
+        <Route path="projects/:slug" element={<ProjectDetail/>}/>
+        <Route path="contact" element={<PublicPage slug="contact"><Contact/></PublicPage>}/>
+        <Route path="*" element={<NotFound/>}/>
+      </Route>
+    </Route>
+    <Route path="/en" element={<LocalizedLayout lang="en"/>}>
       <Route element={<SiteLayout/>}>
         <Route index element={<PublicPage slug="home"><Home/></PublicPage>}/>
         <Route path="about" element={<PublicPage slug="about"><About/></PublicPage>}/>

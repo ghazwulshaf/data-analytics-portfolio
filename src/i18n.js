@@ -88,7 +88,7 @@ export const resources = {
       },
       admin: {
         overview: 'Ringkasan', profile: 'Profil', pages: 'Konten halaman',
-        portfolio: 'Portfolio', projects: 'Proyek', skills: 'Keahlian dan tools',
+        portfolio: 'Portfolio', projects: 'Proyek', catalog: 'Katalog', skills: 'Keahlian dan tools',
         messages: 'Pesan masuk', settings: 'Pengaturan', workspace: 'Ruang kerja',
         language: 'Bahasa dashboard', editTranslations: 'Edit terjemahan',
         missingTranslation: 'Terjemahan belum tersedia', translationStatus: 'Status terjemahan',
@@ -182,7 +182,7 @@ export const resources = {
       },
       admin: {
         overview: 'Overview', profile: 'Profile', pages: 'Page content',
-        portfolio: 'Portfolio', projects: 'Projects', skills: 'Skills & tools',
+        portfolio: 'Portfolio', projects: 'Projects', catalog: 'Catalog', skills: 'Skills & tools',
         messages: 'Messages', settings: 'Settings', workspace: 'Workspace',
         language: 'Dashboard language', editTranslations: 'Edit translations',
         missingTranslation: 'Translation is missing', translationStatus: 'Translation status',

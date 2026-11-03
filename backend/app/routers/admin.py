@@ -114,7 +114,7 @@ def save_translation(
 @router.get("/profile")
 def get_profile(db: Session = Depends(get_db)):
     p=db.query(SiteProfile).first()
-    return {c:getattr(p,c) for c in ["name","role","location","email","intro","about","linkedin_url","github_url"]}
+    return {"id":p.id, **{c:getattr(p,c) for c in ["name","role","location","email","intro","about","linkedin_url","github_url"]}}
 
 @router.put("/profile")
 def update_profile(payload: ProfileInput, db: Session = Depends(get_db)):

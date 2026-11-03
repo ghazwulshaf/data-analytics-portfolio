@@ -8,11 +8,25 @@ export function apiUrl(path) {
 
 export async function request(path, options = {}) {
   const headers = { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}), ...options.headers };
-  const response = await fetch(apiUrl(path), { ...options, headers, body: options.body instanceof FormData ? options.body : options.body && typeof options.body !== 'string' ? JSON.stringify(options.body) : options.body });
+  let response;
+  try {
+    response = await fetch(apiUrl(path), { ...options, headers, body: options.body instanceof FormData ? options.body : options.body && typeof options.body !== 'string' ? JSON.stringify(options.body) : options.body });
+  } catch (cause) {
+    if (cause.name === 'AbortError') throw cause;
+    const error = new Error('Tidak dapat terhubung ke server. Periksa koneksi dan pastikan backend sedang berjalan.');
+    error.cause = cause;
+    throw error;
+  }
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(data.detail || data.message || `Request gagal (${response.status})`);
+    const detail = data.detail ?? data.message;
+    const message = typeof detail === 'string'
+      ? detail
+      : Array.isArray(detail)
+        ? detail.map(item => item.msg).filter(Boolean).join(', ')
+        : `Request gagal (${response.status})`;
+    const error = new Error(response.status === 429 ? 'Terlalu banyak percobaan login. Silakan tunggu beberapa menit lalu coba lagi.' : message);
     error.status = response.status;
     throw error;
   }
