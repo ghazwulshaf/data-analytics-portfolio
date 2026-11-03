@@ -9,14 +9,14 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import (
     PageTranslation, ProfileTranslation, ProjectTranslation, PortfolioTranslation,
-    SiteProfile, Skill, Portfolio, PortfolioGalleryImage, PortfolioCategory,
+    SiteProfile, Skill, Experience, Portfolio, PortfolioGalleryImage, PortfolioCategory,
     PortfolioSpecialization, Technology, Methodology, ProjectType, Project, ProjectGalleryImage,
     ProjectCategory, ProjectSpecialization, ProjectTechnology, ProjectSkill,
     ProjectMethodology, ProjectSection, ProjectContentBlock, ProjectResource,
     PageContent, SiteSetting, ContactMessage, AdminUser
 )
 from ..schemas import (
-    ContentTranslationInput, ProfileTranslationContent, PageTranslationContent,
+    ContentTranslationInput, ProfileTranslationContent, PageTranslationContent, ExperienceInput,
     ProjectTranslationContent, ProfileInput, SkillInput, SkillOutput,
     PortfolioInput, ProjectInput, PageInput, SettingInput,
     PortfolioCategoryInput, PortfolioCategoryOutput,
@@ -144,6 +144,30 @@ def update_skill(item_id:int,payload:SkillInput,db:Session=Depends(get_db)):
 def delete_skill(item_id:int,db:Session=Depends(get_db)):
     item=db.get(Skill,item_id)
     if not item: raise HTTPException(404,"Skill tidak ditemukan.")
+    db.delete(item); db.commit()
+
+@router.get("/experiences")
+def list_experiences(db: Session = Depends(get_db)):
+    return db.query(Experience).order_by(Experience.kind, Experience.sort_order, Experience.id).all()
+
+@router.post("/experiences", status_code=201)
+def create_experience(payload: ExperienceInput, db: Session = Depends(get_db)):
+    item = Experience(**payload.model_dump())
+    db.add(item); db.commit(); db.refresh(item)
+    return item
+
+@router.put("/experiences/{item_id}")
+def update_experience(item_id: int, payload: ExperienceInput, db: Session = Depends(get_db)):
+    item = db.get(Experience, item_id)
+    if not item: raise HTTPException(404, "Pengalaman tidak ditemukan.")
+    for key, value in payload.model_dump().items(): setattr(item, key, value)
+    db.commit(); db.refresh(item)
+    return item
+
+@router.delete("/experiences/{item_id}", status_code=204)
+def delete_experience(item_id: int, db: Session = Depends(get_db)):
+    item = db.get(Experience, item_id)
+    if not item: raise HTTPException(404, "Pengalaman tidak ditemukan.")
     db.delete(item); db.commit()
 
 

@@ -25,11 +25,23 @@ class SkillInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     level: str = Field(max_length=80)
     tools: str = Field(max_length=500)
+    kind: Literal["tool", "capability"] = "capability"
     sort_order: int = 0
     is_visible: bool = True
 class SkillOutput(SkillInput):
     id: int
     model_config = ConfigDict(from_attributes=True)
+
+class ExperienceInput(BaseModel):
+    kind: Literal["work", "organization"] = "work"
+    title: str = Field(min_length=1, max_length=180)
+    organization: str = Field(min_length=1, max_length=180)
+    location: str = Field(default="", max_length=180)
+    start_date: str = Field(default="", max_length=30)
+    end_date: str = Field(default="", max_length=30)
+    description: str = Field(default="", max_length=5000)
+    sort_order: int = 0
+    is_visible: bool = True
 
 class GalleryImageInput(BaseModel):
     image_url: str = Field(min_length=1, max_length=500)

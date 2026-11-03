@@ -82,6 +82,10 @@ async def lifespan(app:FastAPI):
         raise RuntimeError("SECRET_KEY production wajib berupa secret acak minimal 32 karakter.")
     Base.metadata.create_all(bind=engine)
     upgrade_additive_schema(engine)
+    skill_columns = {column["name"] for column in inspect(engine).get_columns("skills")}
+    if "kind" not in skill_columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE skills ADD COLUMN kind VARCHAR(20) NOT NULL DEFAULT 'capability'"))
     migrate_legacy_work()
     db=SessionLocal()
     try:

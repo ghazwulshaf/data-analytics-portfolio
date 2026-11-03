@@ -34,6 +34,20 @@ class Skill(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True)
     level: Mapped[str] = mapped_column(String(80), default="Intermediate")
     tools: Mapped[str] = mapped_column(Text, default="")
+    kind: Mapped[str] = mapped_column(String(20), default="capability")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    is_visible: Mapped[bool] = mapped_column(Boolean, default=True)
+
+class Experience(Base):
+    __tablename__ = "experiences"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), default="work", index=True)
+    title: Mapped[str] = mapped_column(String(180))
+    organization: Mapped[str] = mapped_column(String(180))
+    location: Mapped[str] = mapped_column(String(180), default="")
+    start_date: Mapped[str] = mapped_column(String(30), default="")
+    end_date: Mapped[str] = mapped_column(String(30), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_visible: Mapped[bool] = mapped_column(Boolean, default=True)
 

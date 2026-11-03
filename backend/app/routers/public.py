@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import (
     PageTranslation, ProfileTranslation, ProjectTranslation, PortfolioTranslation,
-    SiteProfile, Skill, Portfolio, PortfolioCategory, PortfolioSpecialization,
+    SiteProfile, Skill, Experience, Portfolio, PortfolioCategory, PortfolioSpecialization,
     Technology, Methodology, Project, ProjectType, ProjectCategory, ProjectSpecialization,
     ProjectTechnology, ProjectMethodology, ProjectSection, ProjectContentBlock,
     ProjectResource, PageContent, SiteSetting, ContactMessage
@@ -216,6 +216,7 @@ def get_site(lang: Literal["id", "en"] = Query("id"), db: Session = Depends(get_
     if not profile:
         raise HTTPException(503, "Data profil belum diinisialisasi.")
     skills = db.query(Skill).filter(Skill.is_visible.is_(True)).order_by(Skill.sort_order, Skill.id).all()
+    experiences = db.query(Experience).filter(Experience.is_visible.is_(True)).order_by(Experience.kind, Experience.sort_order, Experience.id).all()
     portfolios = db.query(Portfolio).filter(Portfolio.is_published.is_(True)).order_by(Portfolio.sort_order, Portfolio.id).all()
     projects = db.query(Project).filter(Project.is_published.is_(True)).order_by(Project.sort_order, Project.id).all()
     pages = db.query(PageContent).filter(PageContent.is_visible.is_(True)).all()
@@ -227,7 +228,8 @@ def get_site(lang: Literal["id", "en"] = Query("id"), db: Session = Depends(get_
     return {
         "language":lang,
         "profile": {**localized_profile,"email":profile.email,"linkedin_url":profile.linkedin_url,"github_url":profile.github_url},
-        "skills": [{"id":s.id,"name":s.name,"level":s.level,"tools":s.tools,"sort_order":s.sort_order} for s in skills],
+        "skills": [{"id":s.id,"name":s.name,"level":s.level,"tools":s.tools,"kind":s.kind,"sort_order":s.sort_order} for s in skills],
+        "experiences": [{"id":e.id,"kind":e.kind,"title":e.title,"organization":e.organization,"location":e.location,"start_date":e.start_date,"end_date":e.end_date,"description":e.description,"sort_order":e.sort_order} for e in experiences],
         "portfolios": [portfolio_dict(item,db,lang) for item in portfolios],
         "projects": [project_dict(p,db,lang) for p in projects],
         "pages": [{"slug":p.slug,**localized_content(db,"page",p.id,lang,{"title":p.title,"subtitle":p.subtitle,"body":p.body})} for p in pages],

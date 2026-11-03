@@ -31,7 +31,7 @@ export default function Contact() {
     }
   };
 
-  return <main className="inner-page">
+  return <main id="main-content" className="inner-page">
     <section className="page-hero">
       <p className="eyebrow">CONTACT / 04</p>
       <h1>{page?.title || (language === 'id' ? <>Mari bicara<br/><em>tentang data.</em></> : <>Let's talk<br/><em>about data.</em></>)}</h1>

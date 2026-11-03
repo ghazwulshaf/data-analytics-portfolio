@@ -13,7 +13,9 @@ export default function Home() {
   const page = usePage('home');
   const local = path => localizedPath(path, language);
   const featured = portfolios.filter(item => item.featured).slice(0, 2);
-  return <main>
+  const capabilities = skills.filter(item => (item.kind || 'capability') === 'capability');
+  const tools = skills.filter(item => item.kind === 'tool');
+  return <main id="main-content">
     <section className="home-hero">
       <div className="hero-copy">
         <p className="eyebrow"><span className="tiny-star">✳</span> {t('home.hello', { name: (profile.name || '').toUpperCase() }).toUpperCase()}</p>
@@ -32,7 +34,7 @@ export default function Home() {
           </article>
           <article className="bento-card bento-secondary">
             <span className="eyebrow">{t('home.toolkit').toUpperCase()}</span>
-            <strong>{skills.length.toString().padStart(2, '0')}</strong>
+            <strong>{capabilities.length.toString().padStart(2, '0')}</strong>
             <span>{t('home.skillAreas')}</span>
           </article>
           <article className="bento-card bento-wide">
@@ -42,7 +44,7 @@ export default function Home() {
           </article>
           <article className="bento-card bento-tools">
             <span className="eyebrow">{t('home.toolsMethods').toUpperCase()}</span>
-            <div className="tag-row">{skills.slice(0, 4).map(skill => <span key={skill.name}>{skill.name}</span>)}</div>
+            <div className="tag-row">{(tools.length ? tools : skills).slice(0, 4).map(skill => <span key={skill.name}>{skill.name}</span>)}</div>
           </article>
         </div>
         <p className="bento-footnote">{t('home.countNote')}</p>
@@ -54,7 +56,7 @@ export default function Home() {
 
     <section className="home-section">
       <SectionHeading eyebrow={`01 / ${t('home.whatIDo').toUpperCase()}`} title={<>{t('home.approach')}</>} description={profile.intro}/>
-      <div className="skill-grid">{skills.map(skill => <SkillPill key={skill.name} {...skill}/>)}</div>
+      <div className="skill-grid">{capabilities.map(skill => <SkillPill key={skill.name} {...skill}/>)}</div>
       <Link to={local('/about')} className="text-link">{t('home.aboutMe')} <ArrowUpRight size={15}/></Link>
     </section>
 

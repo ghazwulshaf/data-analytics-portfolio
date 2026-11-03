@@ -8,6 +8,8 @@ import { localizedPath } from '../lib/localization.js';
 
 function CaseStudy({ project, index, language, t }) {
   const local = path => localizedPath(path, language);
+  const approach = Array.isArray(project.approach) ? project.approach : [];
+  const tools = Array.isArray(project.tools) ? project.tools : [];
   return <article className="case-study" id={project.slug || project.id}>
     <div className="case-index"><span>{t('common.caseStudy').toUpperCase()} / 0{index+1}</span><span>{project.year}</span></div>
     <div className="case-heading"><div><p className="eyebrow">{project.category} · {project.type}</p><h2>{project.title}</h2>{[...(project.categories||[]), ...(project.specializations||[]), ...(project.technologies||[]), ...(project.methodologies||[])].length > 0 && <div className="tag-row case-taxonomy">{(project.categories||[]).map(item=><span key={`category-${item.id}`}>{item.name}</span>)}{(project.specializations||[]).map(item=><span key={`specialization-${item.id}`}>{item.name}</span>)}{(project.technologies||[]).map(item=><span key={`technology-${item.id}`}>{item.name}</span>)}{(project.methodologies||[]).map(item=><span key={`methodology-${item.id}`}>{item.name}</span>)}</div>}</div><p>{project.summary}</p></div>
@@ -15,10 +17,10 @@ function CaseStudy({ project, index, language, t }) {
       <div className="case-visual-label">{t('projects.visualLabel')} <span>{project.category.toUpperCase()}</span></div>
       <div className="case-method-panel">
         <p className="eyebrow">{t('projects.visualIntro')}</p>
-        <ol>{project.approach.slice(0, 3).map((step, stepIndex) => <li key={`${stepIndex}-${step}`}><span>0{stepIndex + 1}</span>{step}</li>)}</ol>
+        <ol>{approach.slice(0, 3).map((step, stepIndex) => <li key={`${stepIndex}-${step}`}><span>0{stepIndex + 1}</span>{step}</li>)}</ol>
       </div>
     </div>
-    <div className="case-content"><div><p className="eyebrow">{t('projects.challenge').toUpperCase()}</p><p>{project.problem}</p><p className="eyebrow approach-label">{t('projects.approach').toUpperCase()}</p><ul>{project.approach.map(step=><li key={step}><CheckCircle2 size={15}/>{step}</li>)}</ul></div><div className="case-outcome"><p className="eyebrow">{t('projects.outcomes').toUpperCase()}</p><p>{project.outcome}</p><p className="eyebrow">{t('common.toolsUsed').toUpperCase()}</p><div className="tag-row">{project.tools.map(tool=><span key={tool}>{tool}</span>)}</div><p className="eyebrow metric-label">{t('common.keyThemes').toUpperCase()}</p><b>{project.metric}</b></div></div>
+    <div className="case-content"><div><p className="eyebrow">{t('projects.challenge').toUpperCase()}</p><p>{project.problem}</p>{approach.length>0&&<><p className="eyebrow approach-label">{t('projects.approach').toUpperCase()}</p><ul>{approach.map(step=><li key={step}><CheckCircle2 size={15}/>{step}</li>)}</ul></>}</div><div className="case-outcome"><p className="eyebrow">{t('projects.outcomes').toUpperCase()}</p><p>{project.outcome}</p>{tools.length>0&&<><p className="eyebrow">{t('common.toolsUsed').toUpperCase()}</p><div className="tag-row">{tools.map(tool=><span key={tool}>{tool}</span>)}</div></>}<p className="eyebrow metric-label">{t('common.keyThemes').toUpperCase()}</p><b>{project.metric}</b></div></div>
     <Link to={local(`/projects/${project.slug || project.id}`)} className="text-link case-detail-link">{t('projects.readCase').toUpperCase()} <ArrowUpRight size={15}/></Link>
   </article>;
 }
@@ -62,7 +64,7 @@ export default function Projects() {
       });
   }, [category, catalogCategory, methodology, projects, query, sort, specialization, technology]);
   useEffect(()=>{if(location.hash){const el=document.getElementById(location.hash.slice(1));if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),80)}},[location.hash]);
-  return <main className="inner-page">
+  return <main id="main-content" className="inner-page">
     <section className="page-hero"><p className="eyebrow">PROJECTS / 03</p><h1>{page?.title || <>{t('projects.heroFirst')}<br/><em>{t('projects.heroSecond')}</em></>}</h1><p className="page-intro">{page?.subtitle || t('projects.heroIntro')}</p></section>
     <section className="case-studies">
       <SectionHeading eyebrow={t('projects.breakdown').toUpperCase()} title={t('projects.process')}/>

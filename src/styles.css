@@ -1890,3 +1890,78 @@ a {
 .project-visual:has(.project-cover-image) .visual-caption {
     z-index: 2
 }
+/* CV sections follow the same content rail as every other About section. */
+.cv-experience-section {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 76px 0;
+    border-top: 1px solid var(--line);
+}
+
+.cv-entry-list {
+    display: grid;
+    gap: 0;
+    margin-top: 30px;
+}
+
+.cv-entry {
+    display: grid;
+    grid-template-columns: minmax(150px, .35fr) minmax(0, 1fr);
+    gap: 32px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.cv-entry-date {
+    padding-top: 5px;
+    color: var(--muted);
+    font-size: .82rem;
+}
+
+.cv-entry h3 {
+    margin: 0 0 7px;
+    font-size: 1.15rem;
+}
+
+.cv-entry-org {
+    margin: 0;
+    color: var(--muted);
+}
+
+.cv-entry-description {
+    max-width: 760px;
+    margin: 14px 0 0;
+    line-height: 1.7;
+    white-space: pre-line;
+}
+
+.cv-empty {
+    color: var(--muted);
+}
+
+.cv-tool-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.cv-tool-chip {
+    padding: 11px 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: .92rem;
+}
+
+@media (max-width: 640px) {
+    .cv-experience-section {
+        padding-block: 54px;
+    }
+
+    .cv-entry {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+        padding-block: 21px;
+    }
+}

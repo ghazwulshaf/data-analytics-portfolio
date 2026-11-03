@@ -25,8 +25,8 @@ function PublicPage({ slug, children }) {
     const metaDescription = document.querySelector('meta[name="description"]');
     if (metaDescription && page.body) metaDescription.content = page.body;
   }, [page]);
-  if (loading) return <main className="inner-page"><p className="detail-loading" role="status">{t('common.loading')}</p></main>;
-  if (error) return <main className="inner-page"><section className="api-error" role="alert"><p className="eyebrow">{t('common.unavailable').toUpperCase()}</p><h1>{t('common.failedLoad')}</h1><p>{error}</p><button className="button button-dark" onClick={refresh}>{t('common.retry').toUpperCase()}</button></section></main>;
+  if (loading) return <main id="main-content" className="inner-page"><p className="detail-loading" role="status">{t('common.loading')}</p></main>;
+  if (error) return <main id="main-content" className="inner-page"><section className="api-error" role="alert"><p className="eyebrow">{t('common.unavailable').toUpperCase()}</p><h1>{t('common.failedLoad')}</h1><p>{error}</p><button className="button button-dark" onClick={refresh}>{t('common.retry').toUpperCase()}</button></section></main>;
   if (!loading && !error && !pages.some(page => page.slug === slug)) return <NotFound/>;
   return <>{page?.translation_status?.is_fallback&&<p className="translation-fallback" role="status">{t('common.translationFallback')}</p>}{children}</>;
 }

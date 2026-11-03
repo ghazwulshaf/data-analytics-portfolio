@@ -27,7 +27,7 @@ export default function Portfolio() {
         return sort === 'oldest' ? byYear : -byYear;
       });
   },[filter,portfolios,query,sort]);
-  return <main className="inner-page">
+  return <main id="main-content" className="inner-page">
     <section className="page-hero"><p className="eyebrow">PORTFOLIO / 02</p><h1>{page?.title || <>{t('portfolio.heroHeading')}<br/><em>{t('portfolio.heroHighlight')}</em></>}</h1><p className="page-intro">{page?.subtitle || t('portfolio.heroIntro')}</p></section>
     <section className="portfolio-section">
       <div className="filter-bar"><span className="eyebrow">{t('portfolio.explore').toUpperCase()}</span><div className="filters" role="group" aria-label={t('portfolio.explore')}>{categories.map(c=><button key={c} onClick={()=>setFilter(c)} aria-pressed={filter===c} className={filter===c?'filter active':'filter'}>{c==='All'?t('common.all'):c}</button>)}</div></div>

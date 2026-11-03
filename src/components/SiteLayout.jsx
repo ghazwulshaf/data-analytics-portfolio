@@ -25,6 +25,7 @@ export function SiteLayout() {
   };
   return (
     <div className="site-shell">
+      <a className="skip-link" href="#main-content">{language === 'id' ? 'Lewati ke konten utama' : 'Skip to main content'}</a>
       <div className="topline">
         <span>{t('common.tagline')}</span>
         <span className="topline-actions">
@@ -49,7 +50,7 @@ export function SiteLayout() {
           <span><b>{profileName}</b><small>DATA ANALYST PORTFOLIO</small></span>
         </Link>
         <button className="mobile-menu" type="button" onClick={() => setOpen(!open)} aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} aria-controls="primary-navigation">{open ? <X /> : <Menu />}</button>
-        <nav id="primary-navigation" className={open ? 'main-nav is-open' : 'main-nav'}>
+        <nav id="primary-navigation" aria-label={language === 'id' ? 'Navigasi utama' : 'Primary navigation'} className={open ? 'main-nav is-open' : 'main-nav'}>
           {visibleNavItems.map(([label, to], index) => <NavLink key={to} to={localized(to)} end={to === '/'} onClick={() => setOpen(false)} className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}><span>0{index + 1}</span>{t(label)}</NavLink>)}
         </nav>
         <Link className="header-contact" to={localized('/contact')}>{t('common.connect')} <ArrowUpRight size={14} /></Link>

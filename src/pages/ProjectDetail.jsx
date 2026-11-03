@@ -84,8 +84,8 @@ export default function ProjectDetail() {
     const metaDescription = document.querySelector('meta[name="description"]');
     if (metaDescription) metaDescription.content = description;
   }, [language, project]);
-  if (!project && loading) return <main className="inner-page"><p className="detail-loading" role="status">{t('common.loading')}</p></main>;
-  if (!project && error) return <main className="inner-page"><section className="api-error" role="alert"><p className="eyebrow">{t('common.unavailable').toUpperCase()}</p><h1>{t('common.failedLoad')}</h1><p>{error}</p><button className="button button-dark" onClick={refresh}>{t('common.retry').toUpperCase()}</button></section></main>;
+  if (!project && loading) return <main id="main-content" className="inner-page"><p className="detail-loading" role="status">{t('common.loading')}</p></main>;
+  if (!project && error) return <main id="main-content" className="inner-page"><section className="api-error" role="alert"><p className="eyebrow">{t('common.unavailable').toUpperCase()}</p><h1>{t('common.failedLoad')}</h1><p>{error}</p><button className="button button-dark" onClick={refresh}>{t('common.retry').toUpperCase()}</button></section></main>;
   if (!project) return <NotFound/>;
 
   const gallery = project.gallery_images || [];
@@ -97,7 +97,7 @@ export default function ProjectDetail() {
   const methodologies = project.methodologies || [];
   const sections = project.sections || [];
   const resources = project.resources || [];
-  return <main className="inner-page project-detail-page">
+  return <main id="main-content" className="inner-page project-detail-page">
     <Link to={local(isPortfolio ? '/portfolio' : '/projects')} className="detail-back"><ArrowLeft size={15}/> {t('common.backHome').toUpperCase()} / {isPortfolio ? t('common.portfolio').toUpperCase() : t('common.projects').toUpperCase()}</Link>
     <header className="detail-hero">
       <p className="eyebrow">{isPortfolio ? t('common.projectDetail').toUpperCase() : t('common.caseStudy').toUpperCase()} / {project.year}</p>
