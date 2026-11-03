@@ -30,14 +30,14 @@ Starter full-stack portfolio untuk menampilkan karya **Microsoft Excel, Tableau,
 
 ### Backend
 - FastAPI REST API dengan dokumentasi OpenAPI otomatis.
-- SQLite database menggunakan SQLAlchemy 2.
+- PostgreSQL database menggunakan SQLAlchemy 2.
 - Password administrator di-hash menggunakan Argon2.
 - JWT bearer token untuk endpoint admin.
 - Validasi payload dengan Pydantic.
 - Upload file dengan validasi tipe dan ukuran.
 - Seed data awal untuk profil, skills, proyek contoh berstatus draft, dan halaman.
 - Structured project case studies: dataset, preparation, exploratory analysis, methodology, objectives, findings, recommendations, outcomes, visualizations, references, dates, and SEO fields.
-- Additive SQLite startup upgrades and Indonesian backfill for existing content; existing content rows are retained.
+- Additive startup upgrades and Indonesian backfill for existing content.
 
 ## 2. Teknologi dan versi
 
@@ -50,7 +50,7 @@ Starter full-stack portfolio untuk menampilkan karya **Microsoft Excel, Tableau,
 | Frontend icons | Lucide React 1.66.0 |
 | Backend | Python 3.10+ dan FastAPI |
 | ORM | SQLAlchemy 2 |
-| Database development | SQLite |
+| Database development | PostgreSQL 18+ |
 | Authentication | JWT + Argon2 |
 
 Node.js 26 adalah jalur Active LTS per akhir Oktober 2026. Vite 8 membutuhkan Node.js 20.19+ atau 22.12+, sehingga Node.js 26 memenuhi persyaratan runtime.
@@ -156,7 +156,7 @@ Alamat:
 - Dokumentasi Swagger: http://127.0.0.1:8000/docs
 - Dokumentasi ReDoc: http://127.0.0.1:8000/redoc
 
-Database `backend/portfolio.db` dan tabel akan dibuat otomatis saat backend pertama kali dijalankan. Seed data awal juga dibuat otomatis jika tabel masih kosong.
+Backend menggunakan PostgreSQL lokal pada `localhost:5432`, dengan database `portfolio` dan role pengembangan `dev`. Tabel akan dibuat otomatis saat backend pertama kali dijalankan. Seed data awal juga dibuat otomatis jika tabel masih kosong. Pastikan PostgreSQL berjalan dan role/database tersebut sudah dibuat sebelum menjalankan backend. `DATABASE_URL` dapat diubah di `backend/.env`.
 
 > Catatan: nilai `ADMIN_PASSWORD` hanya digunakan saat akun admin pertama kali dibuat. Setelah itu, ganti password melalui Admin Dashboard → Settings. Mengubah `.env` saja tidak mengganti password akun yang sudah tersimpan di database.
 
@@ -207,7 +207,7 @@ Gunakan username dan password yang Anda atur pada `backend/.env` sebelum databas
 13. **Messages** — formulir Contact menyimpan pesan ke database; baca atau hapus dari menu ini.
 14. **Settings** — edit setting yang tersedia dan ganti password admin.
 
-Perubahan data disimpan ke SQLite melalui API. Frontend mengambil data `portfolios` dan `projects` secara terpisah dari `GET /api/public/site`; data contoh awal berstatus draft dan tidak tampil ke publik sebelum ditinjau serta dipublikasikan melalui dashboard. Jika API tidak tersedia, website menampilkan pesan error dan tombol coba lagi, bukan mengganti konten dengan data contoh frontend. Saat startup, data lama yang sebelumnya memakai satu tabel konten dipindahkan otomatis; project lama juga ditautkan ke item portfolio yang bersesuaian.
+Perubahan data disimpan ke PostgreSQL melalui API. Frontend mengambil data `portfolios` dan `projects` secara terpisah dari `GET /api/public/site`; data contoh awal berstatus draft dan tidak tampil ke publik sebelum ditinjau serta dipublikasikan melalui dashboard. Jika API tidak tersedia, website menampilkan pesan error dan tombol coba lagi, bukan mengganti konten dengan data contoh frontend.
 
 Konten terjemahan berada pada tabel `profile_translations`, `page_translations`, `portfolio_translations`, dan `project_translations`, dengan satu versi per bahasa dan pemilik konten. Konten lama di-backfill sebagai Bahasa Indonesia. Jika terjemahan Inggris belum ada atau belum lengkap, API menampilkan fallback dan status kelengkapan agar editor dapat melengkapinya. Migrasi skema tambahan berjalan saat startup; backup database terlebih dahulu sebelum menjalankan versi baru pada salinan production.
 
@@ -273,7 +273,7 @@ Gunakan Admin Dashboard untuk mengubah konten rutin. Ubah source code jika ingin
 
 Untuk backup data lokal, hentikan backend lalu salin:
 
-- `backend/portfolio.db` — profil, proyek, skills, halaman, setting, dan pesan.
+- PostgreSQL database `portfolio` — profil, proyek, skills, halaman, setting, dan pesan.
 - `backend/uploads/` — file gambar yang diunggah.
 - `backend/.env` — simpan secara privat dan terenkripsi; jangan unggah ke repositori.
 
@@ -300,7 +300,7 @@ Sebelum dipublikasikan:
 - Simpan `.env`, database, dan file upload di storage privat; jangan commit database berisi pesan pengunjung.
 - Tambahkan rate limiting / CAPTCHA pada endpoint Contact dan login.
 - Pertimbangkan refresh token berbasis cookie `HttpOnly`, `Secure`, `SameSite` untuk production; implementasi starter ini menyimpan access token pada `sessionStorage`.
-- Startup menjalankan `Base.metadata.create_all()` dan upgrade skema SQLite yang aditif, tetapi project belum menggunakan Alembic. Sebelum perubahan skema production berikutnya, siapkan migration management formal dan uji migrasi terhadap salinan backup database.
+- Startup menjalankan `Base.metadata.create_all()`, tetapi project belum menggunakan Alembic. Sebelum perubahan skema production berikutnya, siapkan migration management formal dan uji migrasi terhadap salinan backup database.
 - Siapkan backup otomatis, logging, monitoring, dan kebijakan retensi pesan.
 - Pastikan screenshot/dashboard/dataset yang dipublikasikan tidak mengandung informasi rahasia klien atau instansi.
 

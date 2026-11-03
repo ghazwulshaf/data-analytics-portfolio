@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 class Settings(BaseSettings):
     app_name: str = "Data Analyst Portfolio API"
     environment: str = "development"
-    database_url: str = f"sqlite:///{BASE_DIR / 'portfolio.db'}"
+    database_url: str = "postgresql+psycopg://dev:pass123@localhost:5432/portfolio"
     secret_key: str = "development-only-change-this-secret-key"
     access_token_expire_minutes: int = 60
     admin_username: str = "admin"
