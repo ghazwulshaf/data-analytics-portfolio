@@ -1,6 +1,6 @@
 import json
 from sqlalchemy.orm import Session
-from .models import AdminUser, SiteProfile, Skill, Portfolio, Project, PageContent, PageTranslation, SiteSetting
+from .models import AdminUser, SiteProfile, Skill, Portfolio, Project, PageContent, PageTranslation, SiteSetting, Experience
 from .security import hash_password
 from .config import settings
 
@@ -88,6 +88,17 @@ def seed_database(db:Session):
             ("Tableau","Intermediate","Calculated Fields · Dashboard · Storytelling"),
             ("Data Analysis","Core","Data Cleaning · EDA · KPI · Reporting")]):
             db.add(Skill(name=name,level=level,tools=tools,sort_order=i))
+    sample_experiences = [
+            {"kind":"work","title":"Data Analyst Intern","organization":"Contoh Perusahaan 1","location":"Indonesia","start_date":"Jan 2024","end_date":"Jun 2024","description":"Contoh data pengalaman kerja. Ganti dengan tanggung jawab dan pencapaian Anda.","sort_order":0,"is_visible":False},
+            {"kind":"work","title":"Business Intelligence Analyst","organization":"Contoh Perusahaan 2","location":"Indonesia","start_date":"Jul 2024","end_date":"Des 2024","description":"Contoh data pengalaman kerja. Ganti dengan tanggung jawab dan pencapaian Anda.","sort_order":1,"is_visible":False},
+            {"kind":"organization","title":"Koordinator Divisi Data","organization":"Contoh Organisasi 1","location":"Indonesia","start_date":"Jan 2023","end_date":"Des 2023","description":"Contoh data pengalaman organisasi. Ganti dengan peran dan kontribusi Anda.","sort_order":0,"is_visible":False},
+            {"kind":"organization","title":"Anggota Tim Riset","organization":"Contoh Organisasi 2","location":"Indonesia","start_date":"Feb 2022","end_date":"Nov 2022","description":"Contoh data pengalaman organisasi. Ganti dengan peran dan kontribusi Anda.","sort_order":1,"is_visible":False},
+    ]
+    for kind in ("work", "organization"):
+        existing_count = db.query(Experience).filter(Experience.kind == kind).count()
+        missing_count = max(0, 2 - existing_count)
+        examples = [item for item in sample_experiences if item["kind"] == kind]
+        db.add_all(Experience(**item) for item in examples[:missing_count])
     if db.query(Project).count()==0:
         for i,p in enumerate(DEFAULT_PROJECTS):
             item=Project(sort_order=i,is_published=False,**{k:v for k,v in p.items() if k not in ["approach","tools"]})

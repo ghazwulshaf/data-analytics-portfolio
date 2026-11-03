@@ -5,9 +5,12 @@ import { request } from '../lib/api.js';
 import { useTranslation } from 'react-i18next';
 
 export default function Contact() {
-  const { profile, language } = useSite();
+  const { profile, language, settings = {} } = useSite();
   const { t } = useTranslation();
   const page = usePage('contact');
+  const visible = key => settings[`public.contact.show_${key}`] !== 'false';
+  let additionalContacts = [];
+  try { additionalContacts = JSON.parse(settings['public.contact.additional'] || '[]'); } catch { additionalContacts = []; }
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -41,14 +44,18 @@ export default function Contact() {
       <div className="contact-details">
         <p className="eyebrow">{t('contact.getInTouch').toUpperCase()}</p>
         <h2>{t('contact.heading')}</h2>
-        <a className="contact-email" href={`mailto:${profile.email}`}><Mail size={18}/>{profile.email}<ArrowUpRight size={17}/></a>
-        <div className="contact-detail-row"><MapPin size={16}/><span>{profile.location}</span></div>
-        <div className="social-links">
+        {visible('email')&&<a className="contact-email" href={`mailto:${profile.email}`}><Mail size={18}/>{profile.email}<ArrowUpRight size={17}/></a>}
+        {visible('location')&&<div className="contact-detail-row"><MapPin size={16}/><span>{profile.location}</span></div>}
+        {visible('social')&&<div className="social-links">
           <a href={profile.linkedin_url || 'https://www.linkedin.com/'} target="_blank" rel="noreferrer"><Link size={16}/> {t('common.linkedin')} <ArrowUpRight size={13}/></a>
           <a href={profile.github_url || 'https://github.com/'} target="_blank" rel="noreferrer"><Link size={16}/> {t('common.github')} <ArrowUpRight size={13}/></a>
-        </div>
+        </div>}
+        {additionalContacts.map(item=>{
+          const href=item.type==='phone'?`tel:${item.value.replace(/[^+\d]/g,'')}`:item.type==='address'?'':item.value;
+          return <div className="contact-detail-row additional-contact" key={item.id}><Link size={16}/>{href?<a href={href} target={item.type==='url'||item.type==='social'?'_blank':undefined} rel={item.type==='url'||item.type==='social'?'noreferrer':undefined}>{item.label}: {item.value}</a>:<span>{item.label}: {item.value}</span>}</div>;
+        })}
       </div>
-      <form className="contact-form" onSubmit={submit}>
+      {visible('form')&&<form className="contact-form" onSubmit={submit}>
         <p className="eyebrow">{t('contact.sendMessage').toUpperCase()}</p>
         <label>{t('common.name').toUpperCase()}<input required name="name" value={form.name} onChange={update} placeholder={t('contact.namePlaceholder')}/></label>
         <label>{t('common.email').toUpperCase()}<input required type="email" name="email" value={form.email} onChange={update} placeholder={t('contact.emailPlaceholder')}/></label>
@@ -56,8 +63,8 @@ export default function Contact() {
         <label>{t('common.message').toUpperCase()}<textarea required minLength="5" maxLength="5000" rows="5" name="message" value={form.message} onChange={update} placeholder={t('contact.messagePlaceholder')}/></label>
         <button className="button button-dark" type="submit" disabled={submitting}>{submitting ? t('common.sending').toUpperCase() : t('common.sendMessage').toUpperCase()} <ArrowUpRight size={16}/></button>
         {notice && <p className="form-notice" role="status" aria-live="polite">{notice}</p>}
-      </form>
+      </form>}
     </section>
-    <div className="contact-bottom"><span>{t('contact.closing')}</span><span>{t('contact.tagline')}</span></div>
+    {visible('footer')&&<div className="contact-bottom"><span>{t('contact.closing')}</span><span>{t('contact.tagline')}</span></div>}
   </main>;
 }

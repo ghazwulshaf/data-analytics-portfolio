@@ -470,3 +470,4 @@
     padding-inline: 12px;
   }
 }
+@media(max-width:700px){.experience-admin-heading{align-items:flex-start;flex-direction:column}.experience-admin-heading .admin-outline{white-space:normal}}
