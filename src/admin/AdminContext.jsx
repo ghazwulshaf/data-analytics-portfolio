@@ -18,7 +18,8 @@ async function checkAdminSession(token, controller) {
 }
 
 export function AdminProvider({ children }) {
-  const [token,setToken]=useState(()=>sessionStorage.getItem('portfolio_admin_token')||'');
+  // Keep the bearer token in memory so it disappears when this tab is reloaded or closed.
+  const [token,setToken]=useState('');
   const [user,setUser]=useState(null);
   const [checking,setChecking]=useState(true);
   const [sessionError,setSessionError]=useState('');
@@ -43,7 +44,6 @@ export function AdminProvider({ children }) {
       }catch(error){
         if(!alive)return;
         if(error.status===401){
-          sessionStorage.removeItem('portfolio_admin_token');
           setToken('');
           setUser(null);
         }else{
@@ -63,13 +63,12 @@ export function AdminProvider({ children }) {
   const login=async(credentials)=>{
     const result=await adminApi.login(credentials);
     const me=await checkAdminSession(result.access_token,new AbortController());
-    sessionStorage.setItem('portfolio_admin_token',result.access_token);
     setToken(result.access_token);
     setUser(me);
     setSessionError('');
     return me;
   };
-  const logout=()=>{sessionStorage.removeItem('portfolio_admin_token');setToken('');setUser(null);setSessionError('');};
+  const logout=()=>{setToken('');setUser(null);setSessionError('');};
   const retrySession=()=>{setChecking(true);setSessionError('');setRetryCount(count=>count+1);};
   return <AdminContext.Provider value={{token,user,checking,sessionError,login,logout,retrySession}}>{children}</AdminContext.Provider>;
 }

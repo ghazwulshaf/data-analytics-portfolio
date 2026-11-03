@@ -1067,6 +1067,49 @@ textarea {
     scroll-padding-top: 92px;
   }
 
+  .site-shell {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding-inline: 16px;
+  }
+
+  .topline {
+    min-width: 0;
+  }
+
+  .topline > span:first-child {
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topline-actions {
+    flex: 0 0 auto;
+  }
+
+  .home-hero,
+  .hero-copy,
+  .hero-visual {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .hero-copy h1 {
+    max-width: 100%;
+    font-size: clamp(44px, 12vw, 60px);
+    line-height: 0.98;
+    letter-spacing: -0.075em;
+  }
+
+  .hero-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .topline {
     min-height: 42px;
     font-size: 9px;

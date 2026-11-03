@@ -1,6 +1,6 @@
 import json
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import (
@@ -11,6 +11,7 @@ from ..models import (
     ProjectResource, PageContent, SiteSetting, ContactMessage
 )
 from ..schemas import ContactInput
+from ..rate_limit import rate_limiter
 
 router = APIRouter(prefix="/api/public", tags=["Public website"])
 
@@ -218,7 +219,10 @@ def get_site(lang: Literal["id", "en"] = Query("id"), db: Session = Depends(get_
     portfolios = db.query(Portfolio).filter(Portfolio.is_published.is_(True)).order_by(Portfolio.sort_order, Portfolio.id).all()
     projects = db.query(Project).filter(Project.is_published.is_(True)).order_by(Project.sort_order, Project.id).all()
     pages = db.query(PageContent).filter(PageContent.is_visible.is_(True)).all()
-    settings = {s.key:s.value for s in db.query(SiteSetting).all()}
+    settings = {
+        setting.key: setting.value
+        for setting in db.query(SiteSetting).filter(SiteSetting.key.like("public.%")).all()
+    }
     localized_profile = localized_content(db,"profile",profile.id,lang,{"name":profile.name,"role":profile.role,"location":profile.location,"intro":profile.intro,"about":profile.about})
     return {
         "language":lang,
@@ -231,7 +235,8 @@ def get_site(lang: Literal["id", "en"] = Query("id"), db: Session = Depends(get_
     }
 
 @router.post("/contact", status_code=201)
-def send_contact(payload: ContactInput, db: Session = Depends(get_db)):
+def send_contact(payload: ContactInput, request: Request, db: Session = Depends(get_db)):
+    rate_limiter.check(request, "contact", limit=5, window_seconds=10 * 60)
     message = ContactMessage(name=payload.name,email=str(payload.email),subject=payload.subject,message=payload.message)
     db.add(message)
     db.commit()

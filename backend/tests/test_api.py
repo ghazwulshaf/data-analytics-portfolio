@@ -27,6 +27,7 @@ from backend.app.migrations import backfill_indonesian_translations, upgrade_add
 from backend.app.models import PageContent, PageTranslation
 from backend.app.routers.public import localized_content
 from backend.app.seed import seed_default_pages
+from backend.app.rate_limit import rate_limiter
 
 
 class PortfolioApiTests(unittest.TestCase):
@@ -556,6 +557,34 @@ class PortfolioApiTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 201, response.text)
         self.assertIn("Message received", response.json()["message"])
+
+    def test_public_site_only_exposes_explicitly_public_settings(self):
+        for key, value in (("smtp.password", "do-not-expose"), ("public.theme", "forest")):
+            response = self.client.put(
+                "/api/admin/settings", headers=self.headers, json={"key": key, "value": value}
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        public_settings = self.client.get("/api/public/site?lang=id").json()["settings"]
+        self.assertEqual(public_settings, {"public.theme": "forest"})
+
+    def test_login_and_contact_are_rate_limited(self):
+        rate_limiter.clear()
+        login_payload = {"username": "test-admin", "password": "wrong"}
+        for _ in range(5):
+            self.assertEqual(self.client.post("/api/auth/login", json=login_payload).status_code, 401)
+        limited_login = self.client.post("/api/auth/login", json=login_payload)
+        self.assertEqual(limited_login.status_code, 429)
+        self.assertGreater(int(limited_login.headers["Retry-After"]), 0)
+
+        rate_limiter.clear()
+        contact_payload = {
+            "name": "Rate limit visitor", "email": "visitor@example.com",
+            "message": "A test message", "language_code": "en",
+        }
+        for _ in range(5):
+            self.assertEqual(self.client.post("/api/public/contact", json=contact_payload).status_code, 201)
+        limited_contact = self.client.post("/api/public/contact", json=contact_payload)
+        self.assertEqual(limited_contact.status_code, 429)
 
 
 if __name__ == "__main__":

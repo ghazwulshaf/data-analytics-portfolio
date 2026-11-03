@@ -1,14 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import AdminUser
 from ..schemas import LoginInput, TokenOutput, PasswordChangeInput
 from ..security import verify_password, hash_password, create_access_token, get_current_admin
+from ..rate_limit import rate_limiter
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=TokenOutput)
-def login(payload: LoginInput, db: Session = Depends(get_db)):
+def login(payload: LoginInput, request: Request, db: Session = Depends(get_db)):
+    rate_limiter.check(request, "login", limit=5, window_seconds=15 * 60)
     user = db.query(AdminUser).filter(AdminUser.username == payload.username).first()
     if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Username atau password salah.")
