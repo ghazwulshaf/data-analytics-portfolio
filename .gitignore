@@ -1,15 +1,65 @@
-node_modules
-dist
-.lan-state/
+# Environment files (keep safe examples in version control)
 .env
 .env.*
 !.env.example
-.DS_Store
 
-backend/.venv/
+# JavaScript / Vite
+node_modules/
+dist/
+coverage/
+.nyc_output/
+.vite/
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# Python
 __pycache__/
 *.py[cod]
-backend/.env
-backend/*.db
+*$py.class
+.Python
+.venv/
+venv/
+env/
+ENV/
+backend/.venv/
+.pytest_cache/
+backend/.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local databases and database journals
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.sqlite-journal
+
+# Runtime uploads: retain only the directory placeholder
 backend/uploads/*
 !backend/uploads/.gitkeep
+
+# Local LAN tooling state (process metadata, browser profile, screenshots)
+.lan-state/
+
+# Logs and runtime files
+*.log
+logs/
+*.pid
+*.pid.lock
+*.seed
+
+# Operating system and editor temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
