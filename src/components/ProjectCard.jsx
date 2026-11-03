@@ -1,9 +1,12 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiUrl } from '../lib/api.js';
+import { useSite } from '../context/SiteContext.jsx';
+import { localizedPath } from '../lib/localization.js';
 
 export default function ProjectCard({ project, compact = false }) {
-  const detailPath = `/portfolio/${project.slug || project.id}`;
+  const { language } = useSite();
+  const detailPath = localizedPath(`/portfolio/${project.slug || project.id}`, language);
   return <article className={`project-card ${compact ? 'compact' : ''}`}>
     <Link to={detailPath} className={`project-visual visual-${project.tone}`} aria-label={`View ${project.title}`}>
       <div className="visual-top"><span>{project.category.toUpperCase()}</span><span>{project.year}</span></div>{project.cover_image && <img className="project-cover-image" src={apiUrl(project.cover_image)} alt={project.title} />}

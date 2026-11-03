@@ -39,6 +39,12 @@
 .admin-gallery-remove{width:38px;height:38px;display:grid;place-items:center;border:1px solid #e2c6bb;background:transparent;color:#a35b48;cursor:pointer}
 .admin-gallery-remove:hover{background:#f3dfd8}
 .admin-add-image{margin-top:14px}
+.project-content-builder>.admin-section-head,.project-content-builder .admin-section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:20px 0 12px}
+.project-content-item,.project-content-block{display:grid;gap:14px;padding:16px;margin:12px 0;border:1px solid #e0e1d7;background:#f7f6f0}
+.project-content-block{margin:0;padding:14px;background:#fffefa}
+.project-block-list{display:grid;gap:10px;padding-top:10px;border-top:1px solid #e0e1d7}
+.project-content-actions{display:flex;flex-wrap:wrap;gap:8px}
+.project-content-actions .danger{color:#a35b48;border-color:#e2c6bb}
 .rich-editor{border:1px solid #d5d7ca;background:#fffefa}
 .rich-editor-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:8px;border-bottom:1px solid #e4e5dc;background:#f4f3ed}
 .rich-editor-toolbar button{width:34px;height:32px;display:grid;place-items:center;border:1px solid transparent;background:transparent;color:#62685a;cursor:pointer}
@@ -61,4 +67,167 @@
  .admin-gallery-fields{grid-column:2/-1;grid-row:1/3}
  .admin-gallery-row>.admin-upload-button{grid-column:1}
  .admin-gallery-remove{grid-column:3;grid-row:1}
+}
+
+.project-detail-page {
+  padding-bottom: clamp(56px, 8vw, 100px);
+}
+
+.detail-back {
+  min-height: 44px;
+  color: #43544a;
+  font-size: 11px;
+}
+
+.detail-hero {
+  max-width: 1040px;
+  padding-block: clamp(42px, 6vw, 76px) clamp(30px, 4vw, 48px);
+}
+
+.detail-hero h1 {
+  font-size: clamp(44px, 7.6vw, 104px);
+  line-height: 0.99;
+  letter-spacing: -0.065em;
+}
+
+.detail-hero .page-intro {
+  color: #405248;
+  font-size: clamp(15px, 1.25vw, 18px);
+  line-height: 1.75;
+}
+
+.detail-meta span {
+  border-color: #b6ccbd;
+  border-radius: 999px;
+  background: #fff;
+  color: #355342;
+  font-size: 10px;
+}
+
+.detail-body {
+  gap: clamp(28px, 6vw, 80px);
+}
+
+.rich-content,
+.detail-summary {
+  color: #34463b;
+  font-size: clamp(15px, 1.2vw, 17px);
+}
+
+.rich-content h2,
+.detail-summary h2 {
+  font-size: clamp(26px, 3vw, 36px);
+}
+
+.rich-content a {
+  color: #9c3d20;
+}
+
+.detail-sidebar {
+  padding: 20px;
+  border: 1px solid #d5e0d7;
+  border-radius: 12px;
+  background: #edf6ef;
+}
+
+.detail-sidebar .eyebrow {
+  font-size: 10px;
+}
+
+.detail-sidebar .tag-row span {
+  border-color: #b9d1c0;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 10px;
+}
+
+.detail-sidebar b {
+  color: #173b2a;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.detail-gallery-grid figure {
+  overflow: hidden;
+  border: 1px solid #d5e0d7;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.detail-gallery-grid figcaption {
+  color: #43544a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.detail-loading {
+  font-size: 15px;
+}
+
+.admin-gallery-row {
+  border-color: #d3ded6;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.admin-gallery-preview {
+  border-radius: 6px;
+}
+
+@media (max-width: 760px) {
+  .detail-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .project-detail-page {
+    padding-top: 20px;
+  }
+
+  .detail-hero {
+    padding-block: 34px 26px;
+  }
+
+  .detail-hero h1 {
+    font-size: clamp(42px, 12vw, 68px);
+    overflow-wrap: anywhere;
+  }
+
+  .detail-body {
+    gap: 24px;
+    padding-top: 30px;
+  }
+
+  .detail-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 17px;
+  }
+
+  .detail-sidebar .text-link {
+    grid-column: auto;
+  }
+
+  .detail-gallery-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-gallery-grid img {
+    height: clamp(200px, 65vw, 320px);
+  }
+
+  .admin-gallery-row {
+    grid-template-columns: 58px minmax(0, 1fr) 38px;
+  }
+
+  .admin-gallery-preview {
+    width: 58px;
+    height: 58px;
+  }
+
+  .admin-gallery-fields {
+    grid-column: 2 / -1;
+    grid-row: 1 / span 2;
+  }
 }

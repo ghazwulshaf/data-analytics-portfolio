@@ -1,19 +1,32 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { request } from '../lib/api.js';
-import { profile as fallbackProfile, portfolios as fallbackPortfolios, projects as fallbackProjects, skills as fallbackSkills } from '../data/siteData.js';
+import i18n from '../i18n.js';
+import { getLanguageFromPath } from '../lib/localization.js';
 
 const SiteContext = createContext(null);
 export function SiteProvider({ children }) {
-  const [site, setSite] = useState({ profile: fallbackProfile, portfolios: fallbackPortfolios, projects: fallbackProjects, skills: fallbackSkills, pages: [], settings: {} });
+  const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith('/admin');
+  const language = isAdmin
+    ? (window.localStorage.getItem('portfolio_admin_language') || 'id')
+    : getLanguageFromPath(pathname);
+  const [site, setSite] = useState({ profile: {}, portfolios: [], projects: [], skills: [], pages: [], settings: {} });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const refresh = async () => {
-    try { const data = await request('/api/public/site'); setSite(data); setError(''); }
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try { const data = await request(`/api/public/site?lang=${language}`); setSite(data); setError(''); }
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
-  };
-  useEffect(() => { refresh(); }, []);
-  return <SiteContext.Provider value={{ ...site, loading, error, refresh }}>{children}</SiteContext.Provider>;
+  }, [language]);
+  useEffect(() => {
+    if (!isAdmin) window.localStorage.setItem('portfolio_language', language);
+    document.documentElement.lang = language;
+    i18n.changeLanguage(language);
+    refresh();
+  }, [isAdmin, language, refresh]);
+  return <SiteContext.Provider value={{ ...site, language, loading, error, refresh }}>{children}</SiteContext.Provider>;
 }
 export function useSite() { return useContext(SiteContext); }
 export function usePage(slug) { const site = useSite(); return site?.pages?.find(page => page.slug === slug) || null; }

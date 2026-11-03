@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     admin_username: str = "admin"
     admin_password: str = "ChangeMe-Now-123!"
-    frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5187,http://127.0.0.1:5187"
     upload_dir: str = "uploads"
     max_upload_mb: int = 8
 

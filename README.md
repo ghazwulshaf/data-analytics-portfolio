@@ -5,10 +5,12 @@ Starter full-stack portfolio untuk menampilkan karya **Microsoft Excel, Tableau,
 ## 1. Fitur
 
 ### Public website
+- Bahasa Indonesia and English routes: `/id/...` and `/en/...`; `/` redirects using the saved language preference or browser language.
+- Profile, page, portfolio, and project translations are stored separately by language. Missing or incomplete translations are identified and Indonesian content is used as the fallback.
 - Home: ringkasan profil, skills, dan featured projects.
 - About Me: profil, pendekatan kerja, dan tools.
 - Portfolio: galeri proyek dengan filter kategori dan halaman detail setiap karya.
-- Projects: studi kasus dengan halaman detail, rich text, dan galeri gambar.
+- Projects: studi kasus dengan halaman detail, rich text, galeri gambar, serta filter kategori katalog, spesialisasi, teknologi, dan metodologi.
 - Contact: formulir yang menyimpan pesan ke database.
 - Tampilan responsif untuk desktop, tablet, dan ponsel.
 
@@ -16,8 +18,11 @@ Starter full-stack portfolio untuk menampilkan karya **Microsoft Excel, Tableau,
 - Login administrator menggunakan JWT.
 - Overview: jumlah proyek, proyek terpublikasi, skills, dan pesan belum dibaca.
 - Profile: edit nama, role, lokasi, email, bio, LinkedIn, dan GitHub.
+- Language selector for the dashboard and independent Indonesian/English content editors for profile, pages, portfolio items, and projects.
 - Page content: edit judul, subtitle, deskripsi, dan visibilitas lima halaman.
 - Portfolio & Projects: halaman admin khusus untuk tambah/edit detail, rich text, publish/draft, featured, kategori, tools, cover image, serta CRUD galeri gambar.
+- Catalog: kelola kategori portfolio, spesialisasi, teknologi, dan metodologi; hubungkan catalog ke project.
+- Project editor: susun section, content blocks, dan resources yang ditampilkan pada halaman detail publik.
 - Skills & Tools: tambah, edit, hapus, urutkan, dan tampil/sembunyikan.
 - Messages: membaca, menandai telah dibaca, dan menghapus pesan masuk.
 - Settings: pengaturan key-value dan mengganti password administrator.
@@ -30,7 +35,9 @@ Starter full-stack portfolio untuk menampilkan karya **Microsoft Excel, Tableau,
 - JWT bearer token untuk endpoint admin.
 - Validasi payload dengan Pydantic.
 - Upload file dengan validasi tipe dan ukuran.
-- Seed data awal untuk profil, skills, proyek contoh, dan halaman.
+- Seed data awal untuk profil, skills, proyek contoh berstatus draft, dan halaman.
+- Structured project case studies: dataset, preparation, exploratory analysis, methodology, objectives, findings, recommendations, outcomes, visualizations, references, dates, and SEO fields.
+- Additive SQLite startup upgrades and Indonesian backfill for existing content; existing content rows are retained.
 
 ## 2. Teknologi dan versi
 
@@ -173,6 +180,8 @@ Buka website pada URL yang ditampilkan Vite, umumnya http://127.0.0.1:5173.
 
 Kedua server harus berjalan bersamaan: satu terminal untuk FastAPI, satu terminal untuk Vite. Pada Windows, setelah setup selesai Anda juga dapat menjalankan `start_windows.bat` untuk membuka dua terminal server sekaligus. `setup_windows.bat` menyiapkan virtual environment Python, menginstal dependencies, dan menyiapkan file `.env` awal.
 
+Untuk akses dari perangkat lain dalam jaringan Wi-Fi/LAN yang sama, gunakan `start_lan.bat`, `check_lan.bat`, dan panduan [LAN_SETUP_GUIDE.md](./LAN_SETUP_GUIDE.md). `start_windows.bat` tetap menjalankan mode localhost.
+
 ## 7. Login dan menggunakan Admin Dashboard
 
 Buka:
@@ -188,15 +197,34 @@ Gunakan username dan password yang Anda atur pada `backend/.env` sebelum databas
 3. **Page content** — edit title, subtitle, dan deskripsi untuk Home, About Me, Portfolio, Projects, dan Contact. Nonaktifkan visibilitas jika halaman tidak ingin ditampilkan.
 4. **Portfolio** — kelola item pilihan yang ditampilkan pada halaman Portfolio. Informasi kartu, detail rich text, dan galeri disimpan terpisah dari data project.
 5. **Projects** — kelola studi kasus melalui editor tersendiri. Pada editor project, pilih item portfolio secara opsional agar project tampil sebagai bagian dari portfolio tersebut.
-6. Slug harus unik pada masing-masing bagian, huruf kecil, dan gunakan tanda hubung, misalnya `sales-dashboard-2026`. Isi detail melalui rich text editor dan atur galeri gambar menggunakan URL atau upload.
-7. Isi `Problem`, `Approach` (satu langkah per baris), `Outcome`, dan `Tools` (pisahkan dengan koma) pada project untuk ringkasan studi kasus.
-8. Aktifkan **Featured** pada item portfolio jika ingin menampilkannya di Home.
-9. Aktifkan **Publish** agar konten tampil di website publik. Draft tetap tersimpan di dashboard.
-10. **Skills & tools** — atur kemampuan, level, deskripsi, dan urutan.
-11. **Messages** — formulir Contact menyimpan pesan ke database; baca atau hapus dari menu ini.
-12. **Settings** — edit setting yang tersedia dan ganti password admin.
+6. **Catalog** — buat kategori, spesialisasi, teknologi, dan metodologi terlebih dahulu; pilih relasi tersebut pada editor project agar muncul pada filter dan detail publik.
+7. Pada project tersimpan, gunakan **Dynamic content** untuk membuat section dengan layout default, wide, atau two-column; tambahkan rich-text, text, atau callout blocks dan resources. Simpan setiap item secara terpisah; atur visibilitas dan publikasi sebelum menayangkannya.
+8. Slug harus unik pada masing-masing bagian, huruf kecil, dan gunakan tanda hubung, misalnya `sales-dashboard-2026`. Isi detail melalui rich text editor dan atur galeri gambar menggunakan URL atau upload.
+9. Isi `Problem`, `Approach` (satu langkah per baris), `Outcome`, dan `Tools` (pisahkan dengan koma) pada project untuk ringkasan studi kasus.
+10. Aktifkan **Featured** pada item portfolio jika ingin menampilkannya di Home.
+11. Aktifkan **Publish** agar konten tampil di website publik. Draft tetap tersimpan di dashboard. Section tersembunyi/tidak terbit, block tidak visible, dan resource draft tidak diekspos oleh API publik.
+12. **Skills & tools** — atur kemampuan, level, deskripsi, dan urutan.
+13. **Messages** — formulir Contact menyimpan pesan ke database; baca atau hapus dari menu ini.
+14. **Settings** — edit setting yang tersedia dan ganti password admin.
 
-Perubahan data disimpan ke SQLite melalui API. Frontend mengambil data `portfolios` dan `projects` secara terpisah dari `GET /api/public/site`. Saat startup, data lama yang sebelumnya memakai satu tabel konten dipindahkan otomatis; project lama juga ditautkan ke item portfolio yang bersesuaian.
+Perubahan data disimpan ke SQLite melalui API. Frontend mengambil data `portfolios` dan `projects` secara terpisah dari `GET /api/public/site`; data contoh awal berstatus draft dan tidak tampil ke publik sebelum ditinjau serta dipublikasikan melalui dashboard. Jika API tidak tersedia, website menampilkan pesan error dan tombol coba lagi, bukan mengganti konten dengan data contoh frontend. Saat startup, data lama yang sebelumnya memakai satu tabel konten dipindahkan otomatis; project lama juga ditautkan ke item portfolio yang bersesuaian.
+
+Konten terjemahan berada pada tabel `profile_translations`, `page_translations`, `portfolio_translations`, dan `project_translations`, dengan satu versi per bahasa dan pemilik konten. Konten lama di-backfill sebagai Bahasa Indonesia. Jika terjemahan Inggris belum ada atau belum lengkap, API menampilkan fallback dan status kelengkapan agar editor dapat melengkapinya. Migrasi skema tambahan berjalan saat startup; backup database terlebih dahulu sebelum menjalankan versi baru pada salinan production.
+
+Halaman contoh bawaan tersedia dalam Bahasa Indonesia dan Inggris. Saat startup, nilai halaman contoh lama yang masih persis default akan diperbarui ke versi bilingual; halaman atau terjemahan yang telah dikustomisasi tidak ditimpa.
+
+URL publik menggunakan prefix bahasa, misalnya `/id/projects` dan `/en/projects`. Pengalih bahasa mempertahankan halaman aktif, sedangkan `/` memilih bahasa terakhir yang dipakai atau menggunakan preferensi browser. Admin tetap berada di `/admin`; pengalih bahasa admin memilih versi konten yang diedit, tanpa menimpa bahasa lainnya.
+
+Untuk pengujian backend lokal, pasang dependency development di backend virtual environment lalu jalankan dari root project:
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+backend\.venv\Scripts\python.exe -m pytest backend\tests -q
+```
+
+Halaman Portfolio dan Projects menyediakan pencarian, filter kategori, dan pengurutan. Ringkasan Bento di Home memakai jumlah konten yang benar-benar dikembalikan API; tidak menampilkan metrik performa rekaan.
+
+Project detail juga mendukung metadata catalog dan konten dinamis. Endpoint admin `/api/admin/projects/{project_id}/sections` serta `/resources` menyediakan CRUD item terkait; endpoint section `/api/admin/project-sections/{section_id}/blocks` menyediakan CRUD blocks. Public payload hanya menyertakan section yang published dan visible, blocks yang visible, serta resources yang published.
 
 ## 8. API endpoint utama
 
@@ -204,14 +232,20 @@ Perubahan data disimpan ke SQLite melalui API. Frontend mengambil data `portfoli
 |---|---|---|---|
 | GET | `/api/health` | Publik | Health check |
 | GET | `/api/public/site` | Publik | Semua data website yang dipublikasikan |
+| GET | `/api/public/site?lang=id` atau `?lang=en` | Publik | Data website untuk bahasa yang diminta beserta status fallback terjemahan |
+| GET | `/api/public/portfolio-categories` | Publik | Kategori portfolio yang dipublikasikan |
 | POST | `/api/public/contact` | Publik | Simpan pesan kontak |
 | POST | `/api/auth/login` | Publik | Login admin |
 | GET | `/api/auth/me` | Admin | Verifikasi token |
 | POST | `/api/auth/change-password` | Admin | Ubah password |
 | GET/PUT | `/api/admin/profile` | Admin | Baca/perbarui profil |
+| GET/PUT | `/api/admin/translations/{entity_type}/{entity_id}` | Admin | Membaca atau menyimpan terjemahan konten; PUT menyertakan `/{language_code}` |
 | GET/POST/PUT/DELETE | `/api/admin/skills` | Admin | CRUD skills |
 | GET/POST/PUT/DELETE | `/api/admin/portfolio` | Admin | CRUD item portfolio |
 | GET/POST/PUT/DELETE | `/api/admin/projects` | Admin | CRUD proyek |
+| GET/POST/PUT/DELETE | `/api/admin/portfolio-categories`, `/portfolio-specializations`, `/technologies`, `/methodologies` | Admin | CRUD katalog |
+| GET/POST/PUT/DELETE | `/api/admin/projects/{id}/sections`, `/projects/{id}/resources` | Admin | Sections dan resources project |
+| GET/POST/PUT/DELETE | `/api/admin/project-sections/{id}/blocks` | Admin | Content blocks project |
 | GET/PUT | `/api/admin/pages` | Admin | Baca/perbarui halaman |
 | GET/PUT | `/api/admin/settings` | Admin | Pengaturan key-value |
 | GET/PATCH/DELETE | `/api/admin/messages` | Admin | Kelola pesan masuk |
@@ -221,7 +255,7 @@ Endpoint admin membutuhkan header `Authorization: Bearer <access_token>`.
 
 ## 9. Mengubah desain dan kode
 
-- Warna, tipografi, spacing, layout publik: `src/styles.css`.
+- Warna, tipografi, spacing, layout publik: `src/styles.css` dan `src/responsive-overrides.css`.
 - Tampilan dashboard admin: `src/admin/admin.css`.
 - Komponen publik: `src/components/`.
 - Halaman publik: `src/pages/`.
@@ -252,7 +286,7 @@ npm run build
 npm run preview
 ```
 
-Output produksi berada di `dist/`. Deploy frontend ke hosting static (misalnya Vercel/Netlify/Cloudflare Pages) dan deploy backend FastAPI ke server Python. Atur `VITE_API_URL` ke URL backend production serta ubah `FRONTEND_ORIGINS` pada backend ke domain frontend yang sebenarnya.
+Output produksi berada di `dist/`. Deploy frontend ke hosting static (misalnya Vercel/Netlify/Cloudflare Pages) dan deploy backend FastAPI ke server Python. Atur `VITE_API_URL` ke URL backend production serta ubah `FRONTEND_ORIGINS` pada backend ke domain frontend yang sebenarnya. Deployment remote/provider belum dikonfigurasi atau diuji untuk workspace ini.
 
 Untuk React Router, atur hosting frontend agar URL selain file statis diarahkan ke `index.html` (SPA fallback).
 
@@ -266,7 +300,7 @@ Sebelum dipublikasikan:
 - Simpan `.env`, database, dan file upload di storage privat; jangan commit database berisi pesan pengunjung.
 - Tambahkan rate limiting / CAPTCHA pada endpoint Contact dan login.
 - Pertimbangkan refresh token berbasis cookie `HttpOnly`, `Secure`, `SameSite` untuk production; implementasi starter ini menyimpan access token pada `sessionStorage`.
-- Tambahkan migration management (Alembic) sebelum mengubah skema database production. Saat ini tabel dibuat dengan `Base.metadata.create_all()` untuk kemudahan development.
+- Startup menjalankan `Base.metadata.create_all()` dan upgrade skema SQLite yang aditif, tetapi project belum menggunakan Alembic. Sebelum perubahan skema production berikutnya, siapkan migration management formal dan uji migrasi terhadap salinan backup database.
 - Siapkan backup otomatis, logging, monitoring, dan kebijakan retensi pesan.
 - Pastikan screenshot/dashboard/dataset yang dipublikasikan tidak mengandung informasi rahasia klien atau instansi.
 

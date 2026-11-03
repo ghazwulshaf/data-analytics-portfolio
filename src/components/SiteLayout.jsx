@@ -1,36 +1,64 @@
 import { useState } from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
-import { ArrowUpRight, Menu, X, ChartNoAxesCombined } from 'lucide-react';
+import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowUpRight, Menu, X, ChartNoAxesCombined, Globe } from 'lucide-react';
 import { useSite } from '../context/SiteContext.jsx';
+import { useTranslation } from 'react-i18next';
+import { localizedPath } from '../lib/localization.js';
 
 const navItems = [
-  ['Home', '/'], ['About Me', '/about'], ['Portfolio', '/portfolio'],
-  ['Projects', '/projects'], ['Contact', '/contact'],
+  ['common.home', '/'], ['common.about', '/about'], ['common.portfolio', '/portfolio'],
+  ['common.projects', '/projects'], ['common.contact', '/contact'],
 ];
 
 export function SiteLayout() {
   const [open, setOpen] = useState(false);
-  const { profile, pages } = useSite();
+  const { profile, pages, language } = useSite();
+  const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const profileName = profile.name || 'Data Analyst';
   const visibleNavItems = pages?.length ? navItems.filter(([, to]) => pages.some(page => page.slug === ({'/':'home','/about':'about','/portfolio':'portfolio','/projects':'projects','/contact':'contact'}[to]))) : navItems;
+  const localized = path => localizedPath(path, language);
+  const switchLanguage = nextLanguage => {
+    window.localStorage.setItem('portfolio_language', nextLanguage);
+    navigate(localizedPath(location.pathname, nextLanguage) + location.search + location.hash);
+  };
   return (
     <div className="site-shell">
-      <div className="topline"><span>DATA ANALYST · VISUAL STORYTELLER</span><span>OPEN TO OPPORTUNITIES <i className="status-dot" /></span></div>
+      <div className="topline">
+        <span>{t('common.tagline')}</span>
+        <span className="topline-actions">
+          <span className="availability-label">{t('common.openToOpportunities')}</span>
+          <i className="status-dot" />
+          <span className="language-switcher" role="group" aria-label="Language">
+            <Globe size={14} aria-hidden="true" />
+            {['id', 'en'].map(code => <button
+              key={code}
+              type="button"
+              lang={code}
+              aria-pressed={language === code}
+              className={language === code ? 'language-option active' : 'language-option'}
+              onClick={() => switchLanguage(code)}
+            >{code.toUpperCase()}</button>)}
+          </span>
+        </span>
+      </div>
       <header className="site-header">
-        <Link to="/" className="brand" onClick={() => setOpen(false)}>
+        <Link to={localized('/')} className="brand" onClick={() => setOpen(false)}>
           <span className="brand-mark"><ChartNoAxesCombined size={21} strokeWidth={1.7} /></span>
-          <span><b>{profile.name}</b><small>DATA ANALYST PORTFOLIO</small></span>
+          <span><b>{profileName}</b><small>DATA ANALYST PORTFOLIO</small></span>
         </Link>
-        <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label="Toggle navigation">{open ? <X /> : <Menu />}</button>
-        <nav className={open ? 'main-nav is-open' : 'main-nav'}>
-          {visibleNavItems.map(([label, to], index) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)} className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}><span>0{index + 1}</span>{label}</NavLink>)}
+        <button className="mobile-menu" type="button" onClick={() => setOpen(!open)} aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} aria-controls="primary-navigation">{open ? <X /> : <Menu />}</button>
+        <nav id="primary-navigation" className={open ? 'main-nav is-open' : 'main-nav'}>
+          {visibleNavItems.map(([label, to], index) => <NavLink key={to} to={localized(to)} end={to === '/'} onClick={() => setOpen(false)} className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}><span>0{index + 1}</span>{t(label)}</NavLink>)}
         </nav>
-        <Link className="header-contact" to="/contact">LET'S CONNECT <ArrowUpRight size={14} /></Link>
+        <Link className="header-contact" to={localized('/contact')}>{t('common.connect')} <ArrowUpRight size={14} /></Link>
       </header>
       <Outlet />
-      <footer className="site-footer"><Link to="/admin" className="admin-entry">ADMIN</Link>
+      <footer className="site-footer"><Link to="/admin" className="admin-entry">{t('common.admin')}</Link>
         <div className="footer-brand"><span className="brand-mark"><ChartNoAxesCombined size={19} /></span><span>DATA WITH PURPOSE.</span></div>
-        <p>© {new Date().getFullYear()} {profile.name}. Built with curiosity &amp; coffee.</p>
-        <Link to="/contact">GET IN TOUCH <ArrowUpRight size={13} /></Link>
+        <p>© {new Date().getFullYear()} {profileName}. {t('common.footerText')}</p>
+        <Link to={localized('/contact')}>{t('contact.getInTouch')} <ArrowUpRight size={13} /></Link>
       </footer>
     </div>
   );

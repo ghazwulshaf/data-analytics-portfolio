@@ -6,6 +6,7 @@ from sqlalchemy import inspect, text
 from .config import settings
 from .database import Base, engine, SessionLocal
 from . import models
+from .migrations import upgrade_additive_schema, backfill_indonesian_translations
 from .seed import seed_database
 from .routers import auth, public, admin
 
@@ -80,9 +81,12 @@ async def lifespan(app:FastAPI):
     if settings.environment.lower() == "production" and (len(settings.secret_key) < 32 or settings.secret_key == "development-only-change-this-secret-key"):
         raise RuntimeError("SECRET_KEY production wajib berupa secret acak minimal 32 karakter.")
     Base.metadata.create_all(bind=engine)
+    upgrade_additive_schema(engine)
     migrate_legacy_work()
     db=SessionLocal()
-    try: seed_database(db)
+    try:
+        seed_database(db)
+        backfill_indonesian_translations(db)
     finally: db.close()
     settings.uploads_path.mkdir(parents=True,exist_ok=True)
     yield

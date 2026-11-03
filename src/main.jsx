@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { SiteProvider } from './context/SiteContext.jsx';
+import './i18n.js';
 import './styles.css';
 import './responsive-overrides.css';
 import './admin/admin.css';

@@ -1,2 +1,9 @@
 import { Link } from 'react-router-dom';
-export default function NotFound(){return <main className="not-found"><p className="eyebrow">404 / PAGE NOT FOUND</p><h1>Lost in<br/><em>the data.</em></h1><Link className="button button-dark" to="/">BACK TO HOME</Link></main>}
+import { useTranslation } from 'react-i18next';
+import { useSite } from '../context/SiteContext.jsx';
+import { localizedPath } from '../lib/localization.js';
+export default function NotFound(){
+  const { t } = useTranslation();
+  const { language = 'id' } = useSite() || {};
+  return <main className="not-found"><p className="eyebrow">404 / {t('common.error404').toUpperCase()}</p><h1>{t('common.lostIn')}<br/><em>{t('common.data')}</em></h1><p>{t('common.notFound')}</p><Link className="button button-dark" to={localizedPath('/',language)}>{t('common.backHome').toUpperCase()}</Link></main>
+}
