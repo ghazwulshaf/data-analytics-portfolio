@@ -63,3 +63,5 @@ Desktop.ini
 *.swp
 *.swo
 *~
+
+.vscode/
