@@ -9,8 +9,14 @@ export default function Contact() {
   const { t } = useTranslation();
   const page = usePage('contact');
   const visible = key => settings[`public.contact.show_${key}`] !== 'false';
-  let additionalContacts = [];
-  try { additionalContacts = JSON.parse(settings['public.contact.additional'] || '[]'); } catch { additionalContacts = []; }
+  const additionalContacts = (() => {
+    try {
+      const value = JSON.parse(settings['public.contact.additional'] || '[]');
+      return Array.isArray(value) ? value : [];
+    } catch {
+      return [];
+    }
+  })();
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -44,7 +50,7 @@ export default function Contact() {
       <div className="contact-details">
         <p className="eyebrow">{t('contact.getInTouch').toUpperCase()}</p>
         <h2>{t('contact.heading')}</h2>
-        {visible('email')&&<a className="contact-email" href={`mailto:${profile.email}`}><Mail size={18}/>{profile.email}<ArrowUpRight size={17}/></a>}
+        {visible('email')&&profile.email&&<a className="contact-email" href={`mailto:${profile.email}`}><Mail size={18}/>{profile.email}<ArrowUpRight size={17}/></a>}
         {visible('location')&&<div className="contact-detail-row"><MapPin size={16}/><span>{profile.location}</span></div>}
         {visible('social')&&<div className="social-links">
           <a href={profile.linkedin_url || 'https://www.linkedin.com/'} target="_blank" rel="noreferrer"><Link size={16}/> {t('common.linkedin')} <ArrowUpRight size={13}/></a>

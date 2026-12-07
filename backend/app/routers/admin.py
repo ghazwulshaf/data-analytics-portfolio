@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 import bleach
+from io import BytesIO
+from PIL import Image, ImageOps, ImageSequence, UnidentifiedImageError
 from pydantic import ValidationError
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
@@ -1065,19 +1067,51 @@ def delete_message(item_id:int,db:Session=Depends(get_db)):
     db.delete(item); db.commit()
 
 ALLOWED_TYPES={"image/jpeg":".jpg","image/png":".png","image/webp":".webp","image/gif":".gif"}
+MAX_IMAGE_PIXELS = 25_000_000
+PIL_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP", "image/gif": "GIF"}
 @router.post("/upload")
 async def upload_image(file:UploadFile=File(...)):
     if file.content_type not in ALLOWED_TYPES: raise HTTPException(415,"Format file harus JPG, PNG, WEBP, atau GIF.")
     content=await file.read(settings.max_upload_mb*1024*1024+1)
     if len(content)>settings.max_upload_mb*1024*1024: raise HTTPException(413,f"Ukuran file maksimal {settings.max_upload_mb} MB.")
-    signatures = {
-        "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
-        "image/png": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
-        "image/webp": lambda b: len(b) >= 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP",
-        "image/gif": lambda b: b.startswith((b"GIF87a", b"GIF89a")),
-    }
-    if not signatures[file.content_type](content):
-        raise HTTPException(415, "Isi file tidak cocok dengan tipe gambar yang dikirim.")
+    try:
+        with Image.open(BytesIO(content)) as image:
+            if image.format != PIL_FORMATS[file.content_type]:
+                raise HTTPException(415, "Isi file tidak cocok dengan tipe gambar yang dikirim.")
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(413, "Dimensi gambar melebihi batas aman 25 megapiksel.")
+            image_format = image.format
+            image.verify()
+        with Image.open(BytesIO(content)) as image:
+            image.load()
+            output = BytesIO()
+            if image_format == "GIF" and getattr(image, "is_animated", False):
+                animation_info = image.info.copy()
+                frames = [frame.copy() for frame in ImageSequence.Iterator(image)]
+                for frame in frames:
+                    if frame.width * frame.height > MAX_IMAGE_PIXELS:
+                        raise HTTPException(413, "Dimensi gambar melebihi batas aman 25 megapiksel.")
+                frames[0].save(
+                    output,
+                    format="GIF",
+                    save_all=True,
+                    append_images=frames[1:],
+                    duration=[frame.info.get("duration", animation_info.get("duration", 100)) for frame in frames],
+                    loop=animation_info.get("loop", 0),
+                    optimize=True,
+                )
+            else:
+                image = ImageOps.exif_transpose(image)
+                if file.content_type == "image/jpeg" and image.mode not in ("RGB", "L"):
+                    image = image.convert("RGB")
+                image.save(output, format=PIL_FORMATS[file.content_type], optimize=True)
+            content = output.getvalue()
+            if len(content) > settings.max_upload_mb * 1024 * 1024:
+                raise HTTPException(413, f"Ukuran file setelah pemrosesan melebihi batas {settings.max_upload_mb} MB.")
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as error:
+        raise HTTPException(415, "File gambar rusak atau tidak dapat didekode sepenuhnya.") from error
     suffix=ALLOWED_TYPES[file.content_type]
     name=f"{uuid4().hex}{suffix}"
     target=settings.uploads_path/name

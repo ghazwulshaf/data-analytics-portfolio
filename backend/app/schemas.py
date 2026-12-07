@@ -273,6 +273,7 @@ class PortfolioInput(BaseModel):
     sort_order: int = 0
 
 class ProjectInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=180)
     title: str = Field(min_length=1, max_length=180)
     category: str = "Data Analysis"

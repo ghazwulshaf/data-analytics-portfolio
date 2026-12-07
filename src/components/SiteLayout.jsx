@@ -25,7 +25,6 @@ export function SiteLayout() {
   };
   return (
     <div className="site-shell">
-      <a className="skip-link" href="#main-content">{language === 'id' ? 'Lewati ke konten utama' : 'Skip to main content'}</a>
       <div className="topline">
         <span>{t('common.tagline')}</span>
         <span className="topline-actions">

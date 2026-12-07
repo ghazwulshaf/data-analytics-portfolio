@@ -7,8 +7,11 @@
 node_modules/
 dist/
 coverage/
+test-results/
+playwright-report/
 .nyc_output/
 .vite/
+.playwright-browsers/
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 npm-debug.log*
@@ -52,6 +55,7 @@ backend/uploads/*
 
 # Local LAN tooling state (process metadata, browser profile, screenshots)
 .lan-state/
+.qa-staging/
 
 # Logs and runtime files
 *.log

@@ -9,3 +9,4 @@ argon2-cffi>=23.1,<26
 python-multipart>=0.0.20,<1.0
 email-validator>=2.2,<3.0
 bleach>=6.2,<7
+Pillow>=11.0,<14

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import SectionHeading from '../components/SectionHeading.jsx';
 import ProjectCard from '../components/ProjectCard.jsx';
 import { useSite, usePage } from '../context/SiteContext.jsx';
 import { useTranslation } from 'react-i18next';

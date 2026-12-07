@@ -1,19 +1,20 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteLayout } from './components/SiteLayout.jsx';
-import Home from './pages/Home.jsx';
-import About from './pages/About.jsx';
-import Portfolio from './pages/Portfolio.jsx';
-import Projects from './pages/Projects.jsx';
-import Contact from './pages/Contact.jsx';
-import NotFound from './pages/NotFound.jsx';
-import ProjectDetail from './pages/ProjectDetail.jsx';
 import { AdminProvider } from './admin/AdminContext.jsx';
-import AdminApp from './admin/AdminApp.jsx';
 import { useSite } from './context/SiteContext.jsx';
 import { useTranslation } from 'react-i18next';
 import { getLanguageFromPreferences, supportedLanguages } from './lib/localization.js';
 import i18n from './i18n.js';
+
+const Home = lazy(() => import('./pages/Home.jsx'));
+const About = lazy(() => import('./pages/About.jsx'));
+const Portfolio = lazy(() => import('./pages/Portfolio.jsx'));
+const Projects = lazy(() => import('./pages/Projects.jsx'));
+const Contact = lazy(() => import('./pages/Contact.jsx'));
+const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail.jsx'));
+const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
 
 function PublicPage({ slug, children }) {
   const { pages, loading, error, refresh } = useSite();
@@ -37,6 +38,16 @@ function ScrollToTop() {
   return null;
 }
 
+function PageLoading() {
+  const { t } = useTranslation();
+  return <main className="inner-page"><p className="detail-loading" role="status">{t('common.loading')}</p></main>;
+}
+
+function GlobalSkipLink() {
+  const { language } = useSite();
+  return <a className="skip-link" href="#main-content">{language === 'id' ? 'Lewati ke konten utama' : 'Skip to main content'}</a>;
+}
+
 function LocalizedLayout({ lang }) {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -54,7 +65,7 @@ function LocalizedLayout({ lang }) {
 }
 
 export default function App() {
-  return <AdminProvider><ScrollToTop/><Routes>
+  return <AdminProvider><ScrollToTop/><GlobalSkipLink/><Suspense fallback={<PageLoading/>}><Routes>
     <Route path="/" element={<Navigate to={`/${getLanguageFromPreferences()}/`} replace/>}/>
     <Route path="/admin/*" element={<AdminApp/>}/>
     <Route path="/id" element={<LocalizedLayout lang="id"/>}>
@@ -82,5 +93,5 @@ export default function App() {
       </Route>
     </Route>
     <Route path="*" element={<Navigate to="/id/" replace/>}/>
-  </Routes></AdminProvider>;
+  </Routes></Suspense></AdminProvider>;
 }

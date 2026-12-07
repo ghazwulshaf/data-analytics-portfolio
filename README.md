@@ -137,12 +137,12 @@ Ganti nilai berikut sebelum menjalankan backend:
 
 ```env
 SECRET_KEY=GANTI_DENGAN_RANDOM_SECRET_MINIMAL_32_KARAKTER
-ADMIN_USERNAME=admin
+ADMIN_USERNAME=nama-pengguna-admin-unik
 ADMIN_PASSWORD=PasswordAwal-Yang-Panjang-123!
 FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-Gunakan secret acak yang panjang. Jangan membagikan file `.env` atau memasukkannya ke GitHub. `.env` sudah tercantum dalam `.gitignore`.
+Gunakan secret acak minimal 32 karakter dan password admin minimal 16 karakter. Pada `ENVIRONMENT=production`, backend menolak secret/password default, username `admin`, atau password admin yang terlalu pendek. Username dan password harus eksplisit sebelum server dijalankan. Jangan membagikan file `.env` atau memasukkannya ke GitHub. `.env` sudah tercantum dalam `.gitignore`.
 
 Jalankan API:
 
@@ -293,6 +293,8 @@ Untuk React Router, atur hosting frontend agar URL selain file statis diarahkan 
 
 Project ini merupakan fondasi development lokal, bukan konfigurasi production yang sudah diaudit.
 
+Font DM Sans, DM Mono, dan Playfair Display disajikan dari aset lokal agar tampilan tidak memerlukan koneksi ke Google Fonts.
+
 Sebelum dipublikasikan:
 - Ganti password admin dan `SECRET_KEY`; gunakan HTTPS.
 - Batasi CORS ke domain resmi frontend.
@@ -303,7 +305,42 @@ Sebelum dipublikasikan:
 - Siapkan backup otomatis, logging, monitoring, dan kebijakan retensi pesan.
 - Pastikan screenshot/dashboard/dataset yang dipublikasikan tidak mengandung informasi rahasia klien atau instansi.
 
-## 13. Troubleshooting
+## 13. QA staging lokal terisolasi
+
+Staging QA memakai schema acak tersendiri pada PostgreSQL lokal, kredensial sintetis, backend terpisah pada port `8001`, HTTPS gateway pada `8443`, dan HTTP redirect pada `8080`. Database aktif tidak menjadi target CRUD/clear/restore. Staging dibersihkan otomatis saat proses dihentikan dengan `Ctrl+C`.
+
+Pastikan PostgreSQL lokal dan backend virtual environment sudah tersedia. Pasang development tooling jika belum:
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+```
+
+Mulai staging dari root repo:
+
+```powershell
+backend\.venv\Scripts\python.exe qa\staging.py start
+```
+
+Alamat UI: `https://localhost:8443`. HTTP `http://localhost:8080` mengalihkan ke HTTPS. Sertifikat self-signed, private key, password admin sintetis, upload, dan backup QA disimpan di `.qa-staging/` yang diabaikan Git. Gunakan file `credentials.json` yang path-nya dicetak oleh launcher untuk login. Playwright mengabaikan sertifikat lokal hanya saat `QA_BASE_URL` memakai HTTPS.
+
+Jalankan E2E terhadap staging dari terminal kedua; isi path kredensial dengan lokasi yang dicetak launcher:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = '.playwright-browsers'
+$env:QA_BASE_URL = 'https://localhost:8443'
+$env:QA_CREDENTIALS_FILE = 'D:\PROJECTS\data-analytics-portfolio\.qa-staging\<schema>\credentials.json'
+npm.cmd run test:e2e -- --workers=1
+```
+
+Tes admin menggunakan akun sintetis staging saja. Tes API, upload, backup/restore, dan clear harus dijalankan pada schema staging ini. Jangan arahkan operasi maintenance ke port `8000` atau URL database aktif.
+
+Jika proses dihentikan paksa dan schema tertinggal, pastikan port `8001` sudah bebas lalu jalankan:
+
+```powershell
+backend\.venv\Scripts\python.exe qa\staging.py cleanup
+```
+
+## 14. Troubleshooting
 
 **Frontend tidak menampilkan data API**
 - Pastikan FastAPI berjalan pada port 8000.

@@ -42,3 +42,14 @@ class Settings(BaseSettings):
         return self.database_path / "backups"
 
 settings = Settings()
+
+
+def validate_production_configuration(config: Settings) -> None:
+    if config.environment.lower() != "production":
+        return
+    if len(config.secret_key) < 32 or config.secret_key == "development-only-change-this-secret-key":
+        raise RuntimeError("SECRET_KEY production wajib berupa secret acak minimal 32 karakter.")
+    if len(config.admin_password) < 16 or config.admin_password == "ChangeMe-Now-123!":
+        raise RuntimeError("ADMIN_PASSWORD production wajib diatur eksplisit dengan minimal 16 karakter.")
+    if not config.admin_username or config.admin_username.strip().lower() == "admin":
+        raise RuntimeError("ADMIN_USERNAME production wajib diatur eksplisit dan bukan nilai default.")

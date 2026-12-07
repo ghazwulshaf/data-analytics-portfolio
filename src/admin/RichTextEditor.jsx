@@ -17,7 +17,7 @@ export default function RichTextEditor({ value, onChange }) {
   const editor = useRef(null);
   useEffect(() => {
     if (editor.current) editor.current.innerHTML = sanitizeRichText(value || '');
-  }, []);
+  }, [value]);
   const run = (command, argument = null) => {
     editor.current?.focus();
     document.execCommand(command, false, argument);

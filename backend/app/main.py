@@ -2,8 +2,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import inspect, text
-from .config import settings
+from sqlalchemy import MetaData, Table, inspect, text
+from .config import settings, validate_production_configuration
 from .database import Base, engine, SessionLocal
 from . import models
 from .migrations import upgrade_additive_schema, backfill_indonesian_translations
@@ -38,11 +38,8 @@ def migrate_legacy_work():
             if not portfolio:
                 values = {field: row[field] for field in portfolio_fields}
                 values["id"] = row["id"]
-                columns = ", ".join(("id", *portfolio_fields))
-                parameters = ", ".join(f":{column}" for column in ("id", *portfolio_fields))
-                connection.execute(
-                    text(f"INSERT INTO portfolios ({columns}) VALUES ({parameters})"), values
-                )
+                portfolios = Table("portfolios", MetaData(), autoload_with=connection)
+                connection.execute(portfolios.insert().values(**values))
                 portfolio_id = row["id"]
                 gallery_exists = False
             else:
@@ -78,8 +75,7 @@ def migrate_legacy_work():
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
-    if settings.environment.lower() == "production" and (len(settings.secret_key) < 32 or settings.secret_key == "development-only-change-this-secret-key"):
-        raise RuntimeError("SECRET_KEY production wajib berupa secret acak minimal 32 karakter.")
+    validate_production_configuration(settings)
     Base.metadata.create_all(bind=engine)
     upgrade_additive_schema(engine)
     skill_columns = {column["name"] for column in inspect(engine).get_columns("skills")}
@@ -97,6 +93,18 @@ async def lifespan(app:FastAPI):
 
 app=FastAPI(title=settings.app_name,version="1.0.0",description="REST API untuk mengelola konten website Data Analyst Portfolio.",lifespan=lifespan)
 app.add_middleware(CORSMiddleware,allow_origins=settings.origins,allow_credentials=False,allow_methods=["GET","POST","PUT","PATCH","DELETE","OPTIONS"],allow_headers=["Authorization","Content-Type"],expose_headers=["Content-Disposition"])
+
+@app.middleware("http")
+async def security_response_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith(("/api/admin", "/api/auth")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 app.include_router(auth.router)
 app.include_router(public.router)
 app.include_router(admin.router)

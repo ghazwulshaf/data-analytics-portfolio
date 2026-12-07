@@ -3,8 +3,12 @@ import os
 import shutil
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 
+from PIL import Image
+import jwt
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
@@ -24,10 +28,12 @@ from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app.database import Base, engine as app_engine
 from backend.app.migrations import backfill_indonesian_translations, upgrade_additive_schema
-from backend.app.models import PageContent, PageTranslation
+from backend.app.models import AdminUser, PageContent, PageTranslation
 from backend.app.routers.public import localized_content
 from backend.app.seed import seed_default_pages
 from backend.app.rate_limit import rate_limiter
+from backend.app.config import Settings, validate_production_configuration
+from backend.app.security import hash_password, settings as security_settings
 
 
 class PortfolioApiTests(unittest.TestCase):
@@ -280,8 +286,67 @@ class PortfolioApiTests(unittest.TestCase):
             f"/api/admin/translations/project/{project_id}", headers=self.headers
         ).status_code, 404)
 
+    def test_project_schema_boundaries_duplicate_slugs_and_missing_ids(self):
+        base = {
+            "slug": "qa-boundary", "title": "Boundary test", "is_published": False,
+            "detail_html": '<p onclick="x()">Safe<script>alert(1)</script></p><a href="javascript:alert(1)">bad</a><a href="https://example.com">good</a>',
+        }
+        self.assertEqual(self.client.post(
+            "/api/admin/projects", headers=self.headers, json={**base, "unknown_field": "reject"}
+        ).status_code, 422)
+        self.assertEqual(self.client.post(
+            "/api/admin/projects", headers=self.headers, json={"slug": "bad slug", "title": "Invalid"}
+        ).status_code, 422)
+        self.assertEqual(self.client.post(
+            "/api/admin/projects", headers=self.headers, json={"slug": "empty-title", "title": ""}
+        ).status_code, 422)
+        created = self.client.post("/api/admin/projects", headers=self.headers, json=base)
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertNotIn("<script", created.json()["detail_html"].lower())
+        self.assertNotIn("onclick", created.json()["detail_html"].lower())
+        self.assertNotIn("javascript:", created.json()["detail_html"].lower())
+        self.assertIn('href="https://example.com"', created.json()["detail_html"])
+        self.assertEqual(self.client.post(
+            "/api/admin/projects", headers=self.headers, json=base
+        ).status_code, 409)
+        missing = 987654321
+        self.assertEqual(self.client.put(
+            f"/api/admin/projects/{missing}", headers=self.headers, json={**base, "slug": "other"}
+        ).status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/admin/projects/{missing}", headers=self.headers).status_code, 404)
+        wrong_portfolio = self.client.post(
+            "/api/admin/projects", headers=self.headers,
+            json={**base, "slug": "wrong-portfolio", "portfolio_id": missing},
+        )
+        self.assertEqual(wrong_portfolio.status_code, 404)
+        wrong_content_type = self.client.post(
+            "/api/admin/projects", headers={**self.headers, "Content-Type": "text/plain"}, content="not-json"
+        )
+        self.assertEqual(wrong_content_type.status_code, 422)
+
     def test_admin_requires_auth_and_rejects_unknown_translation_fields(self):
         self.assertEqual(self.client.get("/api/admin/overview").status_code, 401)
+        self.assertEqual(self.client.get("/api/admin/overview", headers={"Authorization": "Bearer invalid"}).status_code, 401)
+        expired = jwt.encode(
+            {"sub": "test-admin", "exp": datetime.now(timezone.utc) - timedelta(seconds=1)},
+            security_settings.secret_key,
+            algorithm="HS256",
+        )
+        self.assertEqual(self.client.get("/api/admin/overview", headers={"Authorization": f"Bearer {expired}"}).status_code, 401)
+        inactive = AdminUser(username="inactive-test-admin", password_hash=hash_password("Inactive-Test-Password-123!"), is_active=False)
+        with app_engine.begin() as connection:
+            connection.execute(AdminUser.__table__.insert().values(
+                username=inactive.username,
+                password_hash=inactive.password_hash,
+                is_active=False,
+            ))
+        inactive_token = jwt.encode(
+            {"sub": inactive.username, "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+            security_settings.secret_key,
+            algorithm="HS256",
+        )
+        self.assertEqual(self.client.get("/api/admin/overview", headers={"Authorization": f"Bearer {inactive_token}"}).status_code, 401)
+        self.assertEqual(self.client.get("/api/admin/overview", headers=self.headers).status_code, 200)
         page = self.client.get("/api/admin/pages", headers=self.headers).json()[0]
         response = self.client.put(
             f"/api/admin/translations/page/{page['id']}/en",
@@ -536,6 +601,7 @@ class PortfolioApiTests(unittest.TestCase):
                 )
             """))
         upgrade_additive_schema(engine)
+        upgrade_additive_schema(engine)
         with engine.connect() as connection:
             tables = set(connection.execute(text("""
                 SELECT name FROM sqlite_master
@@ -566,6 +632,29 @@ class PortfolioApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
         public_settings = self.client.get("/api/public/site?lang=id").json()["settings"]
         self.assertEqual(public_settings, {"public.theme": "forest"})
+        serialized = self.client.get("/api/public/site?lang=id").json()
+        self.assertNotIn("password_hash", json.dumps(serialized))
+        self.assertNotIn("smtp.password", serialized["settings"])
+
+    def test_cors_preflight_allows_configured_frontend_origin(self):
+        response = self.client.options(
+            "/api/public/site?lang=id",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("access-control-allow-origin"), "http://localhost:5173")
+
+    def test_security_headers_and_sensitive_api_no_store(self):
+        response = self.client.get("/api/health")
+        self.assertEqual(response.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(response.headers.get("x-frame-options"), "DENY")
+        self.assertEqual(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin")
+        admin_response = self.client.get("/api/admin/overview", headers=self.headers)
+        self.assertEqual(admin_response.headers.get("cache-control"), "no-store")
 
     def test_login_and_contact_are_rate_limited(self):
         rate_limiter.clear()
@@ -585,6 +674,105 @@ class PortfolioApiTests(unittest.TestCase):
             self.assertEqual(self.client.post("/api/public/contact", json=contact_payload).status_code, 201)
         limited_contact = self.client.post("/api/public/contact", json=contact_payload)
         self.assertEqual(limited_contact.status_code, 429)
+
+    def test_upload_requires_auth_and_rejects_corrupt_or_mismatched_images(self):
+        upload_dir = Path(os.environ["UPLOAD_DIR"])
+        files_before = set(upload_dir.iterdir())
+        self.assertEqual(self.client.post(
+            "/api/admin/upload", files={"file": ("x.png", b"x", "image/png")}
+        ).status_code, 401)
+        self.assertEqual(self.client.post(
+            "/api/admin/upload", headers=self.headers,
+            files={"file": ("empty.png", b"", "image/png")},
+        ).status_code, 415)
+        self.assertEqual(self.client.post(
+            "/api/admin/upload", headers=self.headers,
+            files={"file": ("truncated.png", b"\x89PNG\r\n\x1a\n", "image/png")},
+        ).status_code, 415)
+        self.assertEqual(self.client.post(
+            "/api/admin/upload", headers=self.headers,
+            files={"file": ("spoof.jpg", b"not an image", "image/jpeg")},
+        ).status_code, 415)
+        self.assertEqual(set(upload_dir.iterdir()), files_before)
+
+    def test_upload_reencodes_valid_images_and_enforces_size_and_pixel_limits(self):
+        source = BytesIO()
+        Image.new("RGB", (8, 6), color="red").save(source, format="PNG")
+        response = self.client.post(
+            "/api/admin/upload", headers=self.headers,
+            files={"file": ("valid.png", source.getvalue(), "image/png")},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        stored_path = Path(os.environ["UPLOAD_DIR"]) / response.json()["filename"]
+        with Image.open(stored_path) as image:
+            self.assertEqual((image.format, image.size), ("PNG", (8, 6)))
+        stored_path.unlink()
+
+        for image_format, mime_type, suffix in (
+            ("JPEG", "image/jpeg", "jpg"),
+            ("WEBP", "image/webp", "webp"),
+            ("GIF", "image/gif", "gif"),
+        ):
+            supported = BytesIO()
+            Image.new("RGB", (4, 3), color="green").save(supported, format=image_format)
+            response = self.client.post(
+                "/api/admin/upload", headers=self.headers,
+                files={"file": (f"valid.{suffix}", supported.getvalue(), mime_type)},
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            path = Path(os.environ["UPLOAD_DIR"]) / response.json()["filename"]
+            with Image.open(path) as image:
+                self.assertEqual(image.format, image_format)
+            path.unlink()
+
+        animated = BytesIO()
+        Image.new("RGB", (2, 2), color="red").save(
+            animated, format="GIF", save_all=True,
+            append_images=[Image.new("RGB", (2, 2), color="blue")], duration=100, loop=0,
+        )
+        response = self.client.post(
+            "/api/admin/upload", headers=self.headers,
+            files={"file": ("animated.gif", animated.getvalue(), "image/gif")},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        path = Path(os.environ["UPLOAD_DIR"]) / response.json()["filename"]
+        with Image.open(path) as image:
+            self.assertEqual(image.n_frames, 2)
+        path.unlink()
+
+        oversized = self.client.post(
+            "/api/admin/upload", headers=self.headers,
+            files={"file": ("big.png", b"\x89PNG\r\n\x1a\n" + b"x" * (8 * 1024 * 1024), "image/png")},
+        )
+        self.assertEqual(oversized.status_code, 413)
+
+        huge = BytesIO()
+        Image.new("RGB", (1, 1), color="blue").save(huge, format="PNG")
+        payload = bytearray(huge.getvalue())
+        payload[16:24] = (5001).to_bytes(4, "big") * 2
+        from zlib import crc32
+        payload[29:33] = crc32(payload[12:29]).to_bytes(4, "big")
+        dimensions = self.client.post(
+            "/api/admin/upload", headers=self.headers,
+            files={"file": ("huge.png", bytes(payload), "image/png")},
+        )
+        self.assertEqual(dimensions.status_code, 413, dimensions.text)
+
+    def test_production_configuration_rejects_default_credentials(self):
+        with self.assertRaises(RuntimeError):
+            validate_production_configuration(Settings(
+                environment="production",
+                secret_key="development-only-change-this-secret-key",
+                admin_username="admin",
+                admin_password="ChangeMe-Now-123!",
+            ))
+        valid = Settings(
+            environment="production",
+            secret_key="random-production-secret-value-longer-than-thirty-two-characters",
+            admin_username="portfolio-owner",
+            admin_password="a-unique-production-password-2026",
+        )
+        validate_production_configuration(valid)
 
 
 if __name__ == "__main__":

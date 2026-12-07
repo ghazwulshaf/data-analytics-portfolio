@@ -9,7 +9,7 @@ async function checkAdminSession(token, controller) {
     return await adminApi.me(token, controller.signal);
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new Error('Pemeriksaan sesi admin melewati batas waktu. Periksa koneksi backend, lalu coba lagi.');
+      throw new Error('Pemeriksaan sesi admin melewati batas waktu. Periksa koneksi backend, lalu coba lagi.', { cause: error });
     }
     throw error;
   } finally {

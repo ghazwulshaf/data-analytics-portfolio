@@ -22,7 +22,7 @@ export default function Home() {
         <h1>{page?.title || <>Turning data<br />into <em>decisions.</em></>}</h1>
         <p className="hero-lead">{page?.subtitle || profile.intro}</p>
         <div className="hero-actions"><Link to={local('/portfolio')} className="button button-dark">{t('home.explore')} <ArrowUpRight size={16} /></Link><Link to={local('/about')} className="underlined-link">{t('home.aboutMe')} <MoveRight size={15} /></Link></div>
-        <div className="hero-footnote"><span className="status-dot" /> {t('home.available')} <span className="hero-location">{t('home.basedIn').toUpperCase()} {profile.location.toUpperCase()}</span></div>
+        <div className="hero-footnote"><span className="status-dot" /> {t('home.available')} <span className="hero-location">{t('home.basedIn').toUpperCase()} {(profile.location || '').toUpperCase()}</span></div>
       </div>
       <div className="hero-visual hero-bento">
         <div className="bento-label"><ChartNoAxesCombined size={16}/> {t('home.snapshot').toUpperCase()}</div>

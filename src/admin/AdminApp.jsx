@@ -39,7 +39,7 @@ function AdminShell(){
 }
 
 function PageTitle({eyebrow,title,desc,action}){return <div className="admin-page-title"><div><span className="admin-kicker">{eyebrow}</span><h1>{title}</h1><p>{desc}</p></div>{action}</div>}
-function useAdminData(loader){const {token}=useAdmin();const [data,setData]=useState(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);const refresh=async()=>{setLoading(true);try{setData(await loader(token));setError('');}catch(e){setError(e.message);}finally{setLoading(false);}};useEffect(()=>{refresh();},[token]);return {data,setData,error,loading,refresh};}
+function useAdminData(loader){const {token}=useAdmin();const loaderRef=useRef(loader);loaderRef.current=loader;const [data,setData]=useState(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);const refresh=useCallback(async()=>{setLoading(true);try{setData(await loaderRef.current(token));setError('');}catch(e){setError(e.message);}finally{setLoading(false);}},[token]);useEffect(()=>{void refresh();},[refresh]);return {data,setData,error,loading,refresh};}
 function Notice({message,error=false}){return message?<div className={error?'admin-alert':'admin-success'}>{message}</div>:null}
 
 function Overview(){
@@ -51,7 +51,6 @@ function Overview(){
 function ProfileEditor(){
  const {token}=useAdmin();const {data,loading,error,refresh}=useAdminData(t=>adminApi.getProfile(t));const [form,setForm]=useState(null);const [translations,setTranslations]=useState({id:{},en:{}});const [translationStates,setTranslationStates]=useState({});const [activeLanguage,setActiveLanguage]=useState('id');const [notice,setNotice]=useState('');const [failed,setFailed]=useState(false);
  useEffect(()=>{if(data){setForm(data);adminApi.getTranslations(token,'profile',data.id).then(result=>{setTranslations({id:result.languages?.id?.content||{},en:result.languages?.en?.content||{}});setTranslationStates(result.languages||{});}).catch(err=>{setNotice(err.message);setFailed(true);});}},[data,token]);
- const change=e=>setForm({...form,[e.target.name]:e.target.value});
  const updateTranslation=(key,value)=>setTranslations(prev=>({...prev,[activeLanguage]:{...prev[activeLanguage],[key]:value}}));
  const save=async e=>{e.preventDefault();try{await adminApi.saveProfile(token,form);const saved=await adminApi.saveTranslation(token,'profile',form.id,activeLanguage,translations[activeLanguage]);setTranslationStates(prev=>({...prev,[activeLanguage]:saved}));setNotice(`Profile and ${activeLanguage.toUpperCase()} translation saved.`);setFailed(false);refresh();}catch(err){setNotice(err.message);setFailed(true);}};
  const removeProfile=async()=>{if(!confirm('Hapus seluruh data profil dan terjemahan Indonesia/Inggris? Data profil akan dikosongkan.'))return;try{await adminApi.deleteProfile(token);setNotice('Data profil dan terjemahannya berhasil dihapus.');setFailed(false);refresh();}catch(err){setNotice(err.message);setFailed(true);}};
@@ -229,14 +228,16 @@ function ProjectContentBuilder({projectId}) {
     }
   };
   const saveSection = section => {
-    const {id, project_id, blocks, created_at, updated_at, ...body} = section;
+      const id = section.id;
+     const {id: _id, project_id: _projectId, blocks: _blocks, created_at: _createdAt, updated_at: _updatedAt, ...body} = section;
     return run(async () => {
       const saved = await adminApi.saveProjectSection(token, projectId, body, id);
       setSections(current => id ? current.map(item => item.id === id ? saved : item) : [...current, saved]);
     });
   };
   const saveBlock = (section, block) => {
-    const {id, section_id, created_at, updated_at, ...body} = block;
+      const id = block.id;
+     const {id: _id, section_id: _sectionId, created_at: _createdAt, updated_at: _updatedAt, ...body} = block;
     return run(async () => {
       const saved = await adminApi.saveProjectSectionBlock(token, section.id, body, id);
       setSections(current => current.map(item => item.id === section.id
@@ -245,7 +246,8 @@ function ProjectContentBuilder({projectId}) {
     });
   };
   const saveResource = resource => {
-    const {id, project_id, created_at, updated_at, _draftId, ...body} = resource;
+      const id = resource.id;
+     const {id: _id, project_id: _projectId, created_at: _createdAt, updated_at: _updatedAt, _draftId, ...body} = resource;
     return run(async () => {
       const saved = await adminApi.saveProjectResource(token, projectId, body, id);
       setResources(current => id
@@ -352,7 +354,8 @@ function Messages(){
 function SkillsEditor(){
  const {token}=useAdmin();const {data,setData,error,loading,refresh}=useAdminData(t=>adminApi.getSkills(t));const [editing,setEditing]=useState(null);const [notice,setNotice]=useState('');const [failed,setFailed]=useState(false);
  const modalRef=useRef(null);
- useEffect(()=>{if(!editing)return;const dialog=modalRef.current;const previous=document.activeElement;const focusable=()=>[...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled])')];const handleKeyDown=event=>{if(event.key==='Escape'){setEditing(null);return;}if(event.key==='Tab'){const nodes=focusable();const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}};dialog?.addEventListener('keydown',handleKeyDown);dialog?.querySelector('input')?.focus();return()=>{dialog?.removeEventListener('keydown',handleKeyDown);previous?.focus?.();};},[!!editing]);
+ const isEditing = Boolean(editing);
+ useEffect(()=>{if(!isEditing)return;const dialog=modalRef.current;const previous=document.activeElement;const focusable=()=>[...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled])')];const handleKeyDown=event=>{if(event.key==='Escape'){setEditing(null);return;}if(event.key==='Tab'){const nodes=focusable();const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}};dialog?.addEventListener('keydown',handleKeyDown);dialog?.querySelector('input')?.focus();return()=>{dialog?.removeEventListener('keydown',handleKeyDown);previous?.focus?.();};},[isEditing]);
  const save=async e=>{e.preventDefault();try{await adminApi.saveSkill(token,editing,editing.id);setEditing(null);setNotice('Konten berhasil disimpan.');setFailed(false);refresh()}catch(err){setNotice(err.message);setFailed(true)}};
  const remove=async s=>{if(!confirm(`Hapus ${s.name}?`))return;try{await adminApi.deleteSkill(token,s.id);setData(data.filter(x=>x.id!==s.id));}catch(e){setNotice(e.message);setFailed(true)}};
  const add=kind=>setEditing({kind,name:'',level:'Intermediate',tools:'',sort_order:0,is_visible:true});
@@ -386,7 +389,7 @@ function DatabaseSettings(){
   setNotice('');setFailed(false);setForm({admin_password:'',username:'',old_password:'',new_password:'',confirm_password:''});setPendingAction(kind);
  };
  const submit=async event=>{
-  event.preventDefault();setBusy(true);setNotice('');let resultNotice='';let resultFailed=false;
+   event.preventDefault();setBusy(true);setNotice('');let resultNotice;const resultFailed=false;
   try{
    if(pendingAction==='backup'){
     const backup=await adminApi.backupDatabase(token,form.admin_password);const url=URL.createObjectURL(backup.blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=backup.filename;anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);resultNotice=`Backup ${backup.filename} berhasil diunduh dan tersimpan di database/backups/. Tekan PERBARUI DAFTAR untuk menambahkannya ke pilihan restore.`;
@@ -412,7 +415,8 @@ function ContactEditor(){
  useEffect(()=>{adminApi.getProfile(token).then(setProfile).catch(err=>{setNotice(err.message);setFailed(true)})},[token]);
  const options=[['public.contact.show_email','Alamat email'],['public.contact.show_location','Lokasi'],['public.contact.show_social','Tautan LinkedIn dan GitHub'],['public.contact.show_form','Formulir pesan'],['public.contact.show_footer','Penutup halaman']];
  const values=Object.fromEntries((data||[]).map(item=>[item.key,item.value]));
- useEffect(()=>{try{setContacts(JSON.parse(values['public.contact.additional']||'[]'))}catch{setContacts([])}},[values['public.contact.additional']]);
+ const additionalContactsValue = values['public.contact.additional'];
+ useEffect(()=>{try{setContacts(JSON.parse(additionalContactsValue||'[]'))}catch{setContacts([])}},[additionalContactsValue]);
  const save=async(key,value)=>{try{await adminApi.saveSetting(token,{key,value});setNotice('Pengaturan komponen kontak berhasil disimpan.');setFailed(false);refresh()}catch(err){setNotice(err.message);setFailed(true)}};
  const saveProfile=async event=>{event.preventDefault();try{await adminApi.saveProfile(token,profile);setNotice('Email dan tautan sosial berhasil disimpan.');setFailed(false)}catch(err){setNotice(err.message);setFailed(true)}};
  const saveContact=async event=>{event.preventDefault();const next=draft.id?contacts.map(item=>item.id===draft.id?draft:item):[...contacts,{...draft,id:globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`}];try{await adminApi.saveSetting(token,{key:'public.contact.additional',value:JSON.stringify(next)});setContacts(next);setDraft(null);setNotice('Kontak tambahan berhasil disimpan.');setFailed(false);refresh()}catch(err){setNotice(err.message);setFailed(true)}};
