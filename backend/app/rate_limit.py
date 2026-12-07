@@ -10,6 +10,7 @@ class InMemoryRateLimiter:
 
     def __init__(self, max_entries: int = 10_000):
         self._events: dict[tuple[str, str], deque[float]] = {}
+        self._windows: dict[tuple[str, str], int] = {}
         self._lock = Lock()
         self._max_entries = max_entries
 
@@ -22,12 +23,21 @@ class InMemoryRateLimiter:
             events = self._events.get(key)
             if events is None:
                 if len(self._events) >= self._max_entries:
-                    self._events = {
-                        entry_key: entry_events
-                        for entry_key, entry_events in self._events.items()
-                        if entry_events and entry_events[-1] > cutoff
-                    }
-                events = self._events.setdefault(key, deque())
+                    for entry_key, entry_events in list(self._events.items()):
+                        entry_cutoff = now - self._windows[entry_key]
+                        while entry_events and entry_events[0] <= entry_cutoff:
+                            entry_events.popleft()
+                        if not entry_events:
+                            self._events.pop(entry_key, None)
+                            self._windows.pop(entry_key, None)
+                    if len(self._events) >= self._max_entries:
+                        raise HTTPException(
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Batas kapasitas pembatas permintaan tercapai. Coba lagi nanti.",
+                        )
+                events = deque()
+                self._events[key] = events
+            self._windows[key] = window_seconds
             while events and events[0] <= cutoff:
                 events.popleft()
             if len(events) >= limit:
@@ -42,6 +52,7 @@ class InMemoryRateLimiter:
     def clear(self) -> None:
         with self._lock:
             self._events.clear()
+            self._windows.clear()
 
 
 rate_limiter = InMemoryRateLimiter()

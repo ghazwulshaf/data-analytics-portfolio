@@ -6,10 +6,12 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from PIL import Image
 import jwt
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session
 
 TEST_ROOT = Path(tempfile.mkdtemp(prefix="portfolio-api-test-"))
@@ -23,15 +25,19 @@ os.environ.update({
     "ENVIRONMENT": "test",
 })
 
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.database import Base, engine as app_engine
 from backend.app.migrations import backfill_indonesian_translations, upgrade_additive_schema
-from backend.app.models import AdminUser, PageContent, PageTranslation
+from backend.app.models import (
+    AdminUser, PageContent, PageTranslation, Project, ProjectSection,
+    ProjectContentBlock, ProjectResource,
+)
 from backend.app.routers.public import localized_content
 from backend.app.seed import seed_default_pages
-from backend.app.rate_limit import rate_limiter
+from backend.app.rate_limit import InMemoryRateLimiter, rate_limiter
 from backend.app.config import Settings, validate_production_configuration
 from backend.app.security import hash_password, settings as security_settings
 
@@ -168,6 +174,49 @@ class PortfolioApiTests(unittest.TestCase):
         self.assertEqual(len(id_site.json()["pages"]), 5)
         self.assertTrue(all(not page["translation_status"]["is_fallback"] for page in id_site.json()["pages"]))
         self.assertTrue(all(not page["translation_status"]["is_fallback"] for page in en_site.json()["pages"]))
+
+    def test_public_site_query_count_stays_bounded_as_project_content_grows(self):
+        def count_site_queries():
+            statements = []
+            def record_query(connection, cursor, statement, parameters, context, executemany):
+                if statement.lstrip().upper().startswith(("SELECT", "WITH")):
+                    statements.append(statement)
+
+            event.listen(app_engine, "before_cursor_execute", record_query)
+            try:
+                response = self.client.get("/api/public/site?lang=id")
+            finally:
+                event.remove(app_engine, "before_cursor_execute", record_query)
+            self.assertEqual(response.status_code, 200, response.text)
+            return len(statements)
+
+        baseline = count_site_queries()
+        db = Session(app_engine)
+        try:
+            for index in range(4):
+                project = Project(
+                    slug=f"query-budget-{index}",
+                    title=f"Query budget {index}",
+                    summary="Query budget fixture",
+                    is_published=True,
+                )
+                section = ProjectSection(
+                    title=f"Section {index}", is_visible=True, is_published=True,
+                )
+                section.blocks.append(ProjectContentBlock(
+                    title=f"Block {index}", content="Fixture content", is_visible=True,
+                ))
+                project.sections.append(section)
+                project.resources.append(ProjectResource(
+                    label=f"Resource {index}", is_published=True,
+                ))
+                db.add(project)
+            db.commit()
+        finally:
+            db.close()
+
+        expanded = count_site_queries()
+        self.assertLessEqual(expanded, baseline + 2)
 
     def test_translation_crud_is_independent_for_both_languages(self):
         page = self.client.get("/api/admin/pages", headers=self.headers).json()[0]
@@ -674,6 +723,27 @@ class PortfolioApiTests(unittest.TestCase):
             self.assertEqual(self.client.post("/api/public/contact", json=contact_payload).status_code, 201)
         limited_contact = self.client.post("/api/public/contact", json=contact_payload)
         self.assertEqual(limited_contact.status_code, 429)
+
+    def test_rate_limiter_capacity_is_bounded_and_preserves_each_bucket_window(self):
+        def request_from(ip):
+            return SimpleNamespace(client=SimpleNamespace(host=ip))
+
+        limiter = InMemoryRateLimiter(max_entries=2)
+        with patch("backend.app.rate_limit.monotonic", side_effect=[0.0, 0.0, 700.0, 701.0]):
+            limiter.check(request_from("10.0.0.1"), "login", limit=1, window_seconds=900)
+            limiter.check(request_from("10.0.0.2"), "contact", limit=1, window_seconds=600)
+            limiter.check(request_from("10.0.0.3"), "contact", limit=1, window_seconds=600)
+            self.assertLessEqual(len(limiter._events), 2)
+            with self.assertRaises(HTTPException) as limited_login:
+                limiter.check(request_from("10.0.0.1"), "login", limit=1, window_seconds=900)
+        self.assertEqual(limited_login.exception.status_code, 429)
+
+        full_limiter = InMemoryRateLimiter(max_entries=1)
+        full_limiter.check(request_from("10.0.0.1"), "login", limit=5, window_seconds=900)
+        with self.assertRaises(HTTPException) as capacity_limited:
+            full_limiter.check(request_from("10.0.0.2"), "login", limit=5, window_seconds=900)
+        self.assertEqual(capacity_limited.exception.status_code, 429)
+        self.assertEqual(len(full_limiter._events), 1)
 
     def test_upload_requires_auth_and_rejects_corrupt_or_mismatched_images(self):
         upload_dir = Path(os.environ["UPLOAD_DIR"])
