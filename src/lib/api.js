@@ -1,4 +1,18 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000';
+const configuredApiUrl = import.meta.env.VITE_API_URL;
+const isLocalHost = typeof window === 'undefined'
+  || window.location.hostname === 'localhost'
+  || window.location.hostname === '127.0.0.1';
+const configuredApiIsLocal = configuredApiUrl
+  && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(configuredApiUrl);
+const productionApiHost = typeof window !== 'undefined' && window.location.hostname.startsWith('admin.')
+  ? window.location.hostname.slice('admin.'.length)
+  : typeof window !== 'undefined' ? window.location.hostname : '';
+const productionApiUrl = typeof window === 'undefined'
+  ? configuredApiUrl
+  : `${window.location.protocol}//api.${productionApiHost}`;
+const API_BASE = isLocalHost
+  ? (configuredApiUrl || 'http://127.0.0.1:8000')
+  : (configuredApiUrl && !configuredApiIsLocal ? configuredApiUrl : productionApiUrl);
 
 export function apiUrl(path) {
   if (!path) return '';

@@ -289,6 +289,16 @@ Output produksi berada di `dist/`. Deploy frontend ke hosting static (misalnya V
 
 Untuk React Router, atur hosting frontend agar URL selain file statis diarahkan ke `index.html` (SPA fallback).
 
+## 11a. Bundle deploy Linux dengan Git terpisah
+
+`build-deployment.ps1` membuat output produksi minimal di `deployment/`, yang merupakan repositori Git independen dan diabaikan oleh Git source utama. Frontend dibangun menjadi aset statis; backend hanya menyertakan aplikasi dan dependency runtime. Setiap build mencatat commit dan tag SemVer berurutan, mulai dari `v1.0.0`; default menaikkan patch, sedangkan `-Bump minor` atau `-Bump major` tersedia untuk rilis terencana.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-deployment.ps1
+```
+
+Lihat `deployment/README.md` untuk konfigurasi server. Atur remote Git khusus di repositori `deployment/`, lalu push commit dan tag deployment ke remote tersebut. Caddy menyediakan HTTPS, mengarahkan domain utama ke frontend publik, `admin.<domain>` ke dashboard admin, serta `api.<domain>` ke FastAPI. URL `/admin` pada domain utama dialihkan ke subdomain admin. DNS ketiga host tersebut harus mengarah ke server.
+
 ## 12. Catatan keamanan dan batasan starter project
 
 Project ini merupakan fondasi development lokal, bukan konfigurasi production yang sudah diaudit.

@@ -15,6 +15,17 @@ const Contact = lazy(() => import('./pages/Contact.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail.jsx'));
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
+const currentHostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+const isLocalHost = currentHostname === 'localhost'
+  || currentHostname.endsWith('.localhost')
+  || currentHostname === '::1'
+  || /^127\./.test(currentHostname)
+  || /^10\./.test(currentHostname)
+  || /^192\.168\./.test(currentHostname)
+  || /^172\.(1[6-9]|2\d|3[01])\./.test(currentHostname)
+  || currentHostname.endsWith('.local');
+const isAdminHost = !isLocalHost && currentHostname.startsWith('admin.');
+const isAdminSubdomainRequired = !isLocalHost;
 
 function PublicPage({ slug, children }) {
   const { pages, loading, error, refresh } = useSite();
@@ -66,9 +77,10 @@ function LocalizedLayout({ lang }) {
 
 export default function App() {
   return <AdminProvider><ScrollToTop/><GlobalSkipLink/><Suspense fallback={<PageLoading/>}><Routes>
-    <Route path="/" element={<Navigate to={`/${getLanguageFromPreferences()}/`} replace/>}/>
-    <Route path="/admin/*" element={<AdminApp/>}/>
-    <Route path="/id" element={<LocalizedLayout lang="id"/>}>
+    <Route path="/" element={<Navigate to={isAdminHost ? '/admin' : `/${getLanguageFromPreferences()}/`} replace/>}/>
+    <Route path="/admin" element={isAdminHost || !isAdminSubdomainRequired ? <AdminApp/> : <Navigate to={`https://admin.${window.location.host}/admin`} replace/>}/>
+    <Route path="/admin/*" element={isAdminHost || !isAdminSubdomainRequired ? <AdminApp/> : <Navigate to={`https://admin.${window.location.host}${window.location.pathname}`} replace/>}/>
+    <Route path="/id" element={isAdminHost ? <Navigate to="/admin" replace/> : <LocalizedLayout lang="id"/>}>
       <Route element={<SiteLayout/>}>
         <Route index element={<PublicPage slug="home"><Home/></PublicPage>}/>
         <Route path="about" element={<PublicPage slug="about"><About/></PublicPage>}/>
@@ -80,7 +92,7 @@ export default function App() {
         <Route path="*" element={<NotFound/>}/>
       </Route>
     </Route>
-    <Route path="/en" element={<LocalizedLayout lang="en"/>}>
+    <Route path="/en" element={isAdminHost ? <Navigate to="/admin" replace/> : <LocalizedLayout lang="en"/>}>
       <Route element={<SiteLayout/>}>
         <Route index element={<PublicPage slug="home"><Home/></PublicPage>}/>
         <Route path="about" element={<PublicPage slug="about"><About/></PublicPage>}/>
@@ -92,6 +104,6 @@ export default function App() {
         <Route path="*" element={<NotFound/>}/>
       </Route>
     </Route>
-    <Route path="*" element={<Navigate to="/id/" replace/>}/>
+    <Route path="*" element={<Navigate to={isAdminHost ? '/admin' : '/id/'} replace/>}/>
   </Routes></Suspense></AdminProvider>;
 }
